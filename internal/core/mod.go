@@ -628,59 +628,69 @@ func (c *Client) CheckModUpdates(ctx context.Context, instance *Instance) ([]Mod
 	for _, record := range c.modRecords(instance) {
 		records[record.Filename] = record
 	}
-	updates := make([]ModUpdate, 0)
-	for _, mod := range mods {
-		record := records[mod.Filename]
-		if record.Provider == "" || record.ProjectID == "" || record.VersionID == "" {
-			if hash, err := fileSHA1(mod.Path); err == nil {
-				if version, err := c.modrinthVersionByHash(ctx, hash); err == nil {
-					record = modRecord{
-						Filename:  mod.Filename,
-						Name:      version.Name,
-						Provider:  version.Provider,
-						ProjectID: version.ProjectID,
-						VersionID: version.ID,
-						Version:   version.Version,
-					}
-					_ = c.upsertModRecord(instance, record)
-				}
-			}
+	checked := make([]*ModUpdate, len(mods))
+	_ = parallelDo(ctx, len(mods), 4, func(index int) error {
+		checked[index] = c.checkModUpdate(ctx, instance, mods[index], records[mods[index].Filename])
+		return nil
+	})
+	updates := make([]ModUpdate, 0, len(mods))
+	for _, update := range checked {
+		if update != nil {
+			updates = append(updates, *update)
 		}
-		if record.Provider == "" || record.ProjectID == "" {
-			continue
-		}
-		latest, err := c.modVersion(ctx, instance, record.Provider, record.ProjectID, "")
-		if err != nil || latest.ID == "" || latest.ID == record.VersionID {
-			continue
-		}
-		name := record.Name
-		if name == "" {
-			name = latest.Name
-		}
-		if name == "" {
-			name = mod.Filename
-		}
-		current := record.Version
-		if current == "" {
-			current = mod.Filename
-		}
-		latestVersion := latest.Version
-		if latestVersion == "" {
-			latestVersion = latest.Name
-		}
-		updates = append(updates, ModUpdate{
-			Filename:       mod.Filename,
-			Name:           name,
-			Provider:       record.Provider,
-			ProjectID:      record.ProjectID,
-			VersionID:      latest.ID,
-			CurrentVersion: current,
-			LatestVersion:  latestVersion,
-			Enabled:        mod.Enabled,
-			Dependencies:   latest.Dependencies,
-		})
 	}
 	return updates, nil
+}
+
+func (c *Client) checkModUpdate(ctx context.Context, instance *Instance, mod InstalledMod, record modRecord) *ModUpdate {
+	if record.Provider == "" || record.ProjectID == "" || record.VersionID == "" {
+		if hash, err := fileSHA1(mod.Path); err == nil {
+			if version, err := c.modrinthVersionByHash(ctx, hash); err == nil {
+				record = modRecord{
+					Filename:  mod.Filename,
+					Name:      version.Name,
+					Provider:  version.Provider,
+					ProjectID: version.ProjectID,
+					VersionID: version.ID,
+					Version:   version.Version,
+				}
+				_ = c.upsertModRecord(instance, record)
+			}
+		}
+	}
+	if record.Provider == "" || record.ProjectID == "" {
+		return nil
+	}
+	latest, err := c.modVersion(ctx, instance, record.Provider, record.ProjectID, "")
+	if err != nil || latest.ID == "" || latest.ID == record.VersionID {
+		return nil
+	}
+	name := record.Name
+	if name == "" {
+		name = latest.Name
+	}
+	if name == "" {
+		name = mod.Filename
+	}
+	current := record.Version
+	if current == "" {
+		current = mod.Filename
+	}
+	latestVersion := latest.Version
+	if latestVersion == "" {
+		latestVersion = latest.Name
+	}
+	return &ModUpdate{
+		Filename:       mod.Filename,
+		Name:           name,
+		Provider:       record.Provider,
+		ProjectID:      record.ProjectID,
+		VersionID:      latest.ID,
+		CurrentVersion: current,
+		LatestVersion:  latestVersion,
+		Enabled:        mod.Enabled,
+		Dependencies:   latest.Dependencies,
+	}
 }
 
 func modPath(instance *Instance, filename string) (string, error) {

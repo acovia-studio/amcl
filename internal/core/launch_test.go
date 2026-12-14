@@ -1,9 +1,16 @@
 package core
 
 import (
+	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestRunningProcessWaitIsRepeatable(t *testing.T) {
@@ -108,4 +115,52 @@ func TestAppendMemoryArgs(t *testing.T) {
 	if !reflect.DeepEqual(args, []string{"-Xmx2048M"}) {
 		t.Fatalf("unexpected args: %#v", args)
 	}
+}
+
+func TestStartProcessWritesConsoleLog(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses /bin/sh")
+	}
+	dir := t.TempDir()
+	var mu sync.Mutex
+	var lines []string
+	running, err := StartProcess(context.Background(), &LaunchSpec{
+		Java: JavaInstallation{Path: "/bin/sh"},
+		Args: []string{"-c", "printf 'first\\n'; sleep 0.2; printf 'second\\n'"},
+		Dir:  dir,
+	}, func(line string) {
+		mu.Lock()
+		lines = append(lines, line)
+		mu.Unlock()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := running.Wait(); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(dir, "logs", "amcl-console.log")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("console log: %v", err)
+	}
+	if text := string(data); !strings.Contains(text, "first") || !strings.Contains(text, "second") {
+		t.Fatalf("console log = %q", text)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		joined := strings.Join(lines, "\n")
+		mu.Unlock()
+		if strings.Contains(joined, "first") && strings.Contains(joined, "second") {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	joined := strings.Join(lines, "\n")
+	mu.Unlock()
+	t.Fatalf("tailer lines = %q", joined)
 }

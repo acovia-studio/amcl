@@ -5,13 +5,16 @@ files, manages isolated instances, prepares Java and classpaths, signs in with
 offline or Microsoft accounts, and starts the game. Two surfaces share the same
 core:
 
-- `amcl` or `amcl cli` opens an interactive command line.
-- `amcl web` serves a local web console.
+- `amcl` starts the local web console by default.
+- `amcl web` starts the web console explicitly.
+- `amcl cli` opens the interactive command line; CLI commands must be run as
+  `amcl cli <command>`.
 
 The web console follows the visual language of
 [docs-go](https://github.com/fovlin/docs-go): neutral surfaces, one blue accent,
-a sticky top bar, a sidebar, and a light/dark theme. It is bilingual (English
-and Simplified Chinese). Every selector uses the same rounded picker dialog;
+a sticky top bar, a sidebar, and a light/dark theme. It is trilingual (English,
+Simplified Chinese and Traditional Chinese). Every selector uses the same
+rounded picker dialog;
 long lists are searchable and Java can be entered manually.
 
 ## Build
@@ -32,12 +35,13 @@ The release helper writes to `build/amcl`:
 ## Quick start
 
 ```bash
-./amcl                          # interactive CLI
-./amcl web                      # http://127.0.0.1:3280/
-./amcl login offline Steve
-./amcl versions --limit 10
-./amcl new "Survival" --version 1.21.4 --loader fabric
-./amcl launch "Survival"
+./amcl                          # web console, http://127.0.0.1:3280/
+./amcl web                      # explicit web mode
+./amcl cli                      # interactive CLI
+./amcl cli login offline Steve
+./amcl cli versions --limit 10
+./amcl cli new "Survival" --version 1.21.4 --loader fabric
+./amcl cli launch "Survival"
 ```
 
 `amcl web --addr 127.0.0.1 --port 3280 --open` starts the console and opens a
@@ -46,8 +50,9 @@ address can launch and delete instances.
 
 ## CLI
 
-With no command, `amcl` enters the REPL. It supports history, Tab completion,
-quoted instance names, and progress output.
+`amcl cli` with no command enters the REPL. It supports history, Tab
+completion, quoted instance names, and progress output. One-shot CLI commands
+must be prefixed with `cli`; bare `amcl` always starts the web console.
 
 | Command | Description |
 | --- | --- |
@@ -66,6 +71,7 @@ quoted instance names, and progress output.
 | `loaders <loader> <version>` | List loader builds. |
 | `mods search <instance> [query]` | Search mods. |
 | `mods install <instance> <project>` | Install the latest compatible mod. |
+| `pack install <file\|url>` | Import a Modrinth .mrpack or CurseForge zip. |
 | `mods list <instance>` | List installed mod jars. |
 | `java` | List detected Java installations. |
 | `accounts` | List accounts. |
@@ -78,15 +84,18 @@ quoted instance names, and progress output.
 | `clear`, `exit` | Clear the terminal or leave the REPL. |
 
 Instance options include `--version`, `--loader`, `--loader-version`,
-`--memory`, `--min-memory`, `--width`, `--height`, `--fullscreen`,
-`--windowed` (new instances start fullscreen by default), `--server`,
+`--memory`, `--min-memory`, `--fullscreen`, `--windowed` (new instances start
+fullscreen by default), `--server`,
 `--account`, and `--java`. New instances are installed immediately.
+Memory defaults to `0` (automatic): no `-Xms`/`-Xmx` arguments are added.
+Window size defaults to 960x540 and is edited from the instance edit page; the
+create form does not expose window size.
 
 All commands also work as one-shot invocations, for example:
 
 ```bash
-./amcl list
-./amcl launch "Survival"
+./amcl cli list
+./amcl cli launch "Survival"
 ```
 
 ## Web console
@@ -96,7 +105,7 @@ The web console provides:
 - Overview cards, quick launch, recent jobs and live console output with
   search plus first/last-line navigation.
 - Instance creation modal and a dedicated settings page at
-  `#/instances/<id>/edit`. The edit sidebar has two pages, General and Mods,
+  `#/instances/<name>/edit`. The edit sidebar has two pages, General and Mods,
   with picker dialogs for Minecraft versions, loaders, loader builds, accounts
   and Java. New instances install immediately.
 - Version browsing and loader build lookup.
@@ -108,6 +117,8 @@ The web console provides:
   dialog for Modrinth or CurseForge search, popular mods on open, pagination
   and installation into the instance. It also checks for updates per mod or
   for all mods, with an optional required-dependency update.
+- Modpack import from a local Modrinth `.mrpack` / CurseForge zip or a direct
+  URL, creating a new instance with the pack's loader, files and overrides.
 
 The API is served under `/api`:
 
@@ -115,19 +126,21 @@ The API is served under `/api`:
 GET    /api/state
 GET    /api/versions?all=1
 GET    /api/loaders/{loader}/{version}
-GET    /api/mods/search?instance_id=...&provider=modrinth|curseforge&q=...&offset=0&limit=20
-GET    /api/instances/{id}/mods
-POST   /api/instances/{id}/mods
-GET    /api/instances/{id}/mods/updates
-POST   /api/instances/{id}/mods/update
+GET    /api/mods/search?instance_name=...&provider=modrinth|curseforge&q=...&offset=0&limit=20
+GET    /api/instances/{name}/mods
+POST   /api/instances/{name}/mods
+GET    /api/instances/{name}/mods/updates
+POST   /api/instances/{name}/mods/update
+POST   /api/modpacks/install
+POST   /api/modpacks/import
 GET    /api/jobs            GET /api/jobs/{id}
 POST   /api/jobs/{id}/cancel
 GET    /api/events
 POST   /api/instances
-PUT    /api/instances/{id}  DELETE /api/instances/{id}
-POST   /api/instances/{id}/install
-POST   /api/instances/{id}/launch
-POST   /api/instances/{id}/stop
+PUT    /api/instances/{name}  DELETE /api/instances/{name}
+POST   /api/instances/{name}/install
+POST   /api/instances/{name}/launch
+POST   /api/instances/{name}/stop
 POST   /api/accounts/offline
 POST   /api/accounts/microsoft
 DELETE /api/accounts/{id}
@@ -148,7 +161,7 @@ Windows). Override it with `--data-dir` or `AMCL_DATA_DIR`.
   config.json       launcher settings
   instances.json    instance list
   accounts.json     local tokens (0600)
-  instances/        per-instance game directories (with mods/)
+  instances/        per-instance game directories, named after the instance (with mods/)
   meta/             version manifest and cached metadata
   versions/         version JSON, client jars, natives
   libraries/        Maven-style library tree

@@ -10,8 +10,6 @@ import (
 )
 
 const (
-	DefaultMemoryMB       = 2048
-	DefaultMinMemoryMB    = 512
 	DefaultConcurrency    = 16
 	DefaultWebAddress     = "127.0.0.1"
 	DefaultWebPort        = 3280

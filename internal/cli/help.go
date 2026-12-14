@@ -8,56 +8,6 @@ import (
 	"acovia.net/amcl/internal/record"
 )
 
-var helpText = `amcl [global options] [command]
-
-Acovia Minecraft Launcher core. With no command, amcl opens the interactive
-CLI. Use "amcl cli" explicitly for the same thing, or "amcl web" for the
-browser console.
-
-commands:
-
-	cli
-		start the interactive command line.
-
-	web [--addr <ip>] [--port <port>] [--open]
-		start the web console. Defaults to 127.0.0.1:3280.
-
-	help [command]
-		print this help text or the help for one command.
-
-	about
-		print the name, repository and license.
-
-	version
-		print the version.
-
-global options:
-
-	--data-dir <dir>
-		data directory. Defaults to the platform data directory.
-
-	--color
-		force colored output.
-
-	--no-color
-		disable colored output.
-
-	--time
-		add timestamps to log lines.
-
-	-h --help
-		print this help text.
-
-	-v --version
-		print the version.
-
-files in the data directory:
-
-	config.json       launcher settings
-	instances.json    instance list
-	accounts.json     local account tokens
-`
-
 var replHelpText = `interactive commands:
 
 	help [command]                 print help
@@ -75,6 +25,7 @@ var replHelpText = `interactive commands:
 	loaders <loader> <version>     list loader versions
 	mods search <instance> [query]  search Modrinth or CurseForge
 	mods install <instance> <id>    install a mod
+	pack install <file|url>         import a modpack
 	mods list <instance>            list installed mod jars
 	java                           list detected Java installations
 	accounts                       list accounts
@@ -92,10 +43,8 @@ instance options:
 	--version <id>          Minecraft version (default: latest release)
 	--loader <type>         vanilla, fabric, quilt, forge or neoforge
 	--loader-version <v>    loader build (default: latest stable)
-	--memory <MiB>          maximum heap, default 2048
-	--min-memory <MiB>      initial heap, default 512
-	--width <px>            window width, default 854
-	--height <px>           window height, default 480
+	--memory <MiB>          maximum heap, 0 = automatic
+	--min-memory <MiB>      initial heap, 0 = automatic
 	--fullscreen            start fullscreen (default)
 	--windowed              start in a window
 	--server <host[:port]>  join a server after launch
@@ -111,7 +60,7 @@ var commandHelp = map[string]string{
 	"list": `list [--all]
 
 List instances. By default the name, version, loader, memory and status are
-shown. --all also prints the instance id and game directory.
+shown. --all also prints the game directory.
 `,
 	"new": `new <name> [options]
 
@@ -183,16 +132,16 @@ Keys: java, mirror, concurrency, retries, client-id, curseforge-key,
 web-address, web-port.
 Set mirror to "mojang" or "bmclapi".
 `,
+	"pack": `pack install <file|url>
+
+Import a Modrinth .mrpack or CurseForge zip into a new instance. The source can
+be a local file or a direct download URL.
+`,
 	"where": `where [<instance>]
 
 Print the data directory, and the game directory of an instance if one is
 given.
 `,
-}
-
-// PrintTopLevelHelp prints the help for the amcl command itself.
-func PrintTopLevelHelp() {
-	record.Print(helpText)
 }
 
 // PrintAbout prints the program information without a store.
@@ -218,5 +167,5 @@ func (c *CLI) help(args []string) error {
 }
 
 func usageError(command, usage string) error {
-	return fmt.Errorf("usage: amcl %s %s", command, usage)
+	return fmt.Errorf("usage: amcl cli %s %s", command, usage)
 }

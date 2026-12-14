@@ -1,6 +1,8 @@
 package core
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,11 +22,8 @@ func TestStoreInstanceLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.ID == "" {
-		t.Fatal("instance id is empty")
-	}
-	if !strings.Contains(created.GameDir, created.ID) {
-		t.Fatalf("game dir does not include the id: %s", created.GameDir)
+	if !strings.Contains(created.GameDir, filepath.Join("instances", "My World")) {
+		t.Fatalf("game dir does not include the instance name: %s", created.GameDir)
 	}
 	if created.VersionID != "1.21.4" {
 		t.Fatalf("unexpected version id: %s", created.VersionID)
@@ -34,10 +33,10 @@ func TestStoreInstanceLifecycle(t *testing.T) {
 		t.Fatal("duplicate name was accepted")
 	}
 
-	if err := store.MarkInstalled(created.ID, created.VersionID); err != nil {
+	if err := store.MarkInstalled(created.Name, created.VersionID); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := store.Instance(created.ID)
+	loaded, err := store.Instance(created.Name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +45,7 @@ func TestStoreInstanceLifecycle(t *testing.T) {
 	}
 
 	loaded.Version = "1.20.1"
-	updated, err := store.UpdateInstance(loaded)
+	updated, err := store.UpdateInstance(created.Name, loaded)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,11 +56,59 @@ func TestStoreInstanceLifecycle(t *testing.T) {
 		t.Fatalf("unexpected version id after update: %s", updated.VersionID)
 	}
 
-	if err := store.DeleteInstance(created.ID, false); err != nil {
+	oldRoot := filepath.Join(dataDir, "instances", "My World")
+	if err := os.MkdirAll(oldRoot, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Instance(created.ID); err == nil {
+	renamed, err := store.UpdateInstance(updated.Name, Instance{
+		Name: "Renamed World", Version: updated.Version, Loader: updated.Loader,
+		GameDir: updated.GameDir, MemoryMB: updated.MemoryMB,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "instances", "Renamed World")); err != nil {
+		t.Fatalf("renamed instance directory: %v", err)
+	}
+	if _, err := os.Stat(oldRoot); !os.IsNotExist(err) {
+		t.Fatalf("old instance directory still exists")
+	}
+	if !strings.Contains(renamed.GameDir, filepath.Join("instances", "Renamed World")) {
+		t.Fatalf("game dir was not remapped: %s", renamed.GameDir)
+	}
+
+	if err := store.DeleteInstance(renamed.Name, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Instance(renamed.Name); err == nil {
 		t.Fatal("instance was not deleted")
+	}
+}
+
+func TestStoreMigratesLegacyInstanceID(t *testing.T) {
+	dataDir := t.TempDir()
+	instanceRoot := filepath.Join(dataDir, "instances", "inst_0123456789ab")
+	if err := os.MkdirAll(instanceRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"version":1,"instances":[{"id":"inst_0123456789ab","name":"Legacy World","version":"1.21.4","loader":"vanilla","game_dir":"` +
+		filepath.Join(instanceRoot, "minecraft") + `"}]}`
+	if err := os.WriteFile(filepath.Join(dataDir, "instances.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, err := store.Instance("Legacy World")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(instance.GameDir, filepath.Join("instances", "Legacy World")) {
+		t.Fatalf("legacy game dir was not migrated: %s", instance.GameDir)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "instances", "Legacy World")); err != nil {
+		t.Fatalf("migrated instance directory: %v", err)
 	}
 }
 

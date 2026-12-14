@@ -17,8 +17,9 @@
 `amcl` 是一个 Go 编写的 Minecraft Java 版启动器核心，同一套核心提供两个入口：
 
 ```text
-amcl / amcl cli   ->  交互式命令行
-amcl web          ->  本地 Web 控制台 + JSON API + SSE
+amcl              ->  默认启动本地 Web 控制台
+amcl web          ->  显式启动 Web 控制台
+amcl cli          ->  交互式命令行；CLI 命令写作 amcl cli <command>
 ```
 
 它负责：
@@ -59,15 +60,26 @@ main.go
 
 - `core`：**能力层**。给一个实例，就能安装或启动它。
 - `app`：**服务编排层**。给 Web/CLI 提供实例视图、任务、事件、进程状态。
-- `cli` / `web`：**入口层**。只负责交互，不重复实现启动器逻辑。
+- `cli` / `web`：**入口层**。只负责交互，不重复实现启动器逻辑；
+- `modes`：**模式注册层**。集中列出可用入口，新增/删除模式只改这里。
+
+新增模式：
+
+1. 新建 `internal/<name>`，实现 `Run(ctx, *app.App, []string) error`；
+2. 在 `internal/modes/modes.go` 的 `All()` 中注册；
+3. 需要默认启动时设置 `Default: true`；
+4. `main.go` 不需要改。
+
+删除模式时反向操作即可，未注册的模式不会进入二进制入口。
 
 ---
 
 ## 3. 目录与代码地图
 
 ```text
-main.go                         全局参数、命令分发
+main.go                         全局参数、数据根与模式分发
 internal/
+  modes/                        入口注册（web、cli）
   core/                         启动器核心
     data.go                     所有远程 URL、镜像映射
     config.go                   Config、默认值、数据目录
@@ -87,21 +99,47 @@ internal/
     launch.go                   启动参数、classpath、进程
     mod.go                      Modrinth / CurseForge
   app/
-    app.go                      服务层、实例视图、账户、配置
+    app.go                      服务层、视图、Java 缓存
+    instances.go                实例、安装、启动、进程
+    accounts.go                 账户与 Microsoft 登录
+    mods.go                     Mod 搜索、安装、更新
+    modpacks.go                 整合包导入
+    versions.go                 版本与加载器查询
+    settings.go                 数据目录与配置
     jobs.go                     任务、日志、SSE Hub
   cli/
     cli.go                      REPL、补全、命令分发
-    commands.go                 所有命令实现
+    instance.go                 实例命令
+    account.go                  账户命令
+    config.go                   配置命令
+    version.go                  版本/加载器命令
+    mod.go                      Mod 命令
+    modpack.go                  整合包命令
+    java.go                     Java 命令
+    helpers.go                  通用命令辅助函数
     render.go                   进度条、字节格式化
     help.go                     帮助文本
   web/
-    server.go                   HTTP API、SSE、内嵌资源
+    server.go                   路由、静态资源、服务启动
+    handlers_instances.go       实例 API
+    handlers_mods.go            Mod API
+    handlers_modpacks.go        整合包 API
+    handlers_accounts.go        账户 API
+    handlers_jobs.go            任务 API / SSE
+    handlers_versions.go        版本 API
+    handlers_settings.go        设置、Java、状态 API
+    mode.go                     web 模式入口与参数
     assets/
       index.html                页面骨架
       style.css                 docs-go 风格主题
       init.js                   主题初始化 + View Transition
       i18n.js                   中英文翻译、DOM 翻译层
-      app.js                    单页应用全部逻辑
+      js/
+        core.js                 状态、API、格式化、通用 UI
+        views.js                页面视图、路由、侧栏
+        mods.js                 Mod 页面与更新
+        actions.js              表单、任务、事件绑定、启动流程
+        main.js                 启动入口
       acovia-hexagon.svg        Logo
   record/
     record.go                   终端日志格式
@@ -127,7 +165,7 @@ internal/
   instances.json      实例列表
   accounts.json       账户（0600）
   instances/
-    <id>/minecraft/   该实例的游戏目录
+    <name>/minecraft/ 该实例的游戏目录
       mods/           Mod jar
       saves/          存档
   meta/               版本清单缓存
@@ -174,20 +212,19 @@ internal/
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "instances": [
     {
-      "id": "inst_7f3a9c2e4b1d",
       "name": "Survival",
       "version": "1.21.4",
       "loader": "fabric",
       "loader_version": "0.20.1",
       "version_id": "fabric-loader-0.20.1-1.21.4",
-      "game_dir": "/home/user/.local/share/amcl/instances/inst_7f3a9c2e4b1d/minecraft",
+      "game_dir": "/home/user/.local/share/amcl/instances/Survival/minecraft",
       "memory_mb": 4096,
       "min_memory_mb": 512,
-      "width": 854,
-      "height": 480,
+      "width": 960,
+      "height": 540,
       "fullscreen": true,
       "server": "",
       "account_id": "",
@@ -202,13 +239,14 @@ internal/
 
 ## 5. 核心数据模型
 
+实例目录直接使用实例名，例如 `instances/Survival/minecraft`。重命名实例会同步重命名目录并更新 `game_dir`；实例运行中或存在进行中的任务时不允许重命名。旧版本生成的 `instances/inst_<hex>/` 会在打开数据目录时自动迁移到实例名目录。
+
 ### Instance
 
 `internal/core/instance.go`
 
 ```go
 type Instance struct {
-    ID            string
     Name          string
     Version       string   // Minecraft 版本，例如 1.21.4
     Loader        string   // vanilla/fabric/quilt/forge/neoforge
@@ -217,10 +255,10 @@ type Instance struct {
     AccountID     string
     GameDir       string
     JavaPath      string
-    MemoryMB      int
-    MinMemoryMB   int
-    Width         int
-    Height        int
+    MemoryMB      int        // 0 = 自动，不传 -Xmx
+    MinMemoryMB   int        // 0 = 自动，不传 -Xms
+    Width         int        // 默认 960，只在编辑页修改
+    Height        int        // 默认 540，只在编辑页修改
     Fullscreen    bool
     Server        string
     JVMArgs       []string
@@ -437,11 +475,15 @@ ${user_type}
 `StartProcess`：
 
 - `exec.CommandContext` 启动 Java；
-- stdout/stderr 各一个 scanner；
-- 日志通过 `onLine` 回调给 CLI 或 Job；
-- `scanner.Err()` 会被检查；
+- stdout/stderr 重定向到 `<gameDir>/logs/amcl-console.log`，不再依赖启动器的管道；
+- 后台 tailer 读取该文件，通过 `onLine` 回调给 CLI 或 Job；
+- 游戏使用独立 session（`Setsid`），关闭启动器或终端不会连带关闭 Minecraft；
 - `RunningProcess.Stop` 先 `os.Interrupt`，超时再 Kill；
-- `Wait()` 可以重复读取最终结果，避免任务卡住。
+- `Wait()` 可以重复读取最终结果，避免任务卡住；
+- 进程表只保存在内存里，启动器重启后不重新接管旧进程；
+- 游戏是独立 session，启动器退出后继续在后台运行；
+- 进程退出由 `command.Wait()` 监听，`finished` 关闭后 `waitForLaunch` 返回；
+- Job 结束通过 SSE 通知前端刷新，不做定时轮询。
 
 ---
 
@@ -577,17 +619,17 @@ App.procs map[instanceID]*RunningProcess
 | GET | `/api/versions` | Minecraft 版本列表 |
 | GET | `/api/loaders/{loader}/{version}` | 加载器版本 |
 | GET | `/api/mods/search` | Mod 搜索 |
-| GET | `/api/instances/{id}/mods` | 已安装 Mod |
-| POST | `/api/instances/{id}/mods` | 安装 Mod |
+| GET | `/api/instances/{name}/mods` | 已安装 Mod |
+| POST | `/api/instances/{name}/mods` | 安装 Mod |
 | GET | `/api/events` | SSE |
 | GET | `/api/jobs` / `/api/jobs/{id}` | 任务 |
 | POST | `/api/jobs/{id}/cancel` | 取消任务 |
 | POST | `/api/instances` | 创建实例 |
-| PUT | `/api/instances/{id}` | 修改实例 |
-| DELETE | `/api/instances/{id}` | 删除实例 |
-| POST | `/api/instances/{id}/install` | 完整安装 |
-| POST | `/api/instances/{id}/launch` | 启动 |
-| POST | `/api/instances/{id}/stop` | 停止 |
+| PUT | `/api/instances/{name}` | 修改实例 |
+| DELETE | `/api/instances/{name}` | 删除实例 |
+| POST | `/api/instances/{name}/install` | 完整安装 |
+| POST | `/api/instances/{name}/launch` | 启动 |
+| POST | `/api/instances/{name}/stop` | 停止 |
 | POST | `/api/accounts/offline` | 离线账户 |
 | POST | `/api/accounts/microsoft` | Microsoft 登录 |
 | DELETE | `/api/accounts/{id}` | 删除账户 |
@@ -605,7 +647,7 @@ App.procs map[instanceID]*RunningProcess
 
 ## 12. 前端结构
 
-前端是 `internal/web/assets/app.js` 的单一 SPA，没有构建步骤。
+前端是 `internal/web/assets/js/` 下的原生 ES Module SPA，没有构建步骤。
 
 ### 12.1 路由
 
@@ -614,9 +656,9 @@ App.procs map[instanceID]*RunningProcess
 ```text
 #/                      概览
 #/instances             实例列表
-#/instances/<id>        实例详情
-#/instances/<id>/edit   General 设置页
-#/instances/<id>/mods   Mods 管理页
+#/instances/<name>        实例详情
+#/instances/<name>/edit   General 设置页
+#/instances/<name>/mods   Mods 管理页
 #/versions              版本列表
 #/accounts              账户
 #/settings              设置
@@ -675,7 +717,7 @@ Mod 搜索是服务端搜索，因为数据在 Modrinth/CurseForge。
 
 ### 12.5 General 设置页
 
-`#/instances/<id>/edit`
+`#/instances/<name>/edit`
 
 编辑侧栏只有两个页面：
 
@@ -689,7 +731,7 @@ General 页面把通用、运行时、窗口、服务器、账户设置放在同
 
 ### 12.6 Mods 管理页
 
-`#/instances/<id>/mods`
+`#/instances/<name>/mods`
 
 - 已安装 Mod 列表直接展开显示，不再藏在折叠区；
 - 显示文件名和大小，并显示已安装数量；
@@ -703,6 +745,14 @@ General 页面把通用、运行时、窗口、服务器、账户设置放在同
 - 旧 Mod 可用 Modrinth 文件 SHA1 反查项目；
 - 安装或更新后自动刷新页面上的已安装列表。
 
+整合包导入：
+
+- 支持 Modrinth `.mrpack` 和 CurseForge zip；
+- 支持本地文件或直接 URL；
+- 自动读取 Minecraft 版本与加载器，创建新实例；
+- 下载 pack 文件、解压 overrides，CurseForge 文件通过 API 解析；
+- 导入作为任务运行，失败会清理未完成的实例。
+
 ### 12.7 控制台
 
 - 日志按行渲染，支持 `<mark>` 高亮；
@@ -713,20 +763,58 @@ General 页面把通用、运行时、窗口、服务器、账户设置放在同
 
 ### 12.8 i18n
 
-`i18n.js`：
+`i18n.js` 使用点分 key 的 `i18List`，**不在词典里放占位符**：
 
-- 英文字符串作为 key；
-- 中文映射表；
-- 支持 `{name}` 形式占位符；
-- `apply()` 会遍历 DOM 文本和 `placeholder/title/aria-label`；
-- 记录英文原文，切换语言时先恢复再翻译；
-- 先翻译再插入 DOM，减少闪烁。
+```js
+var i18List = {
+  "ui.version": { en: "Version", "zh-CN": "版本", "zh-TW": "版本" },
+  "ui.page_prefix": { en: "Page", "zh-CN": "第", "zh-TW": "第" },
+  "ui.page_suffix": { en: "", "zh-CN": "页", "zh-TW": "頁" }
+};
+```
 
-新增文本：
+统一入口：
 
-1. 页面中写英文；
-2. 在 `i18n.js` 的中文表里加映射；
-3. 动态文本用 `t("...")` 或 `t("...", { n: 1 })`。
+```js
+i18conv("ui.version")
+// 版本
+```
+
+动态值由渲染函数自己拼接：
+
+```js
+function pageLabel(page, pages) {
+  return (
+    i18conv("ui.page_prefix") + " " + page + " / " + pages + " " +
+    i18conv("ui.page_suffix")
+  ).trim();
+}
+```
+
+规则：
+
+- key 一律是 `foo.exp` 形式；
+- 词典里没有 `{var}` 占位符；
+- 优先当前语言；
+- 缺失回退 `en`；
+- 再缺失返回 key 本身；
+- 数字、文件名、错误信息由渲染层拼接，不进入词典；
+- 返回纯字符串，HTML 转义由渲染层负责。
+
+支持语言：
+
+```text
+en        English
+zh-CN     简体中文
+zh-TW     繁體中文
+```
+
+所有界面文案都直接调用 `i18conv("ui.foo")`。
+
+- 静态 HTML 用 `data-i18n` / `data-i18n-placeholder` / `data-i18n-title` / `data-i18n-aria-label` 声明 key；
+- 动态模板在拼接字符串时调用 `i18conv`；
+- 没有英文原文反查表，没有 DOM 全量扫描，也没有 `tHTML`；
+- 切换语言时 `setLang` 重新应用静态 key，并派发 `amcl:lang` 让当前页面重绘。
 
 ### 12.9 主题
 
@@ -739,7 +827,7 @@ General 页面把通用、运行时、窗口、服务器、账户设置放在同
 
 ## 13. CLI
 
-`amcl` 无参数进入 REPL：
+`amcl cli` 进入 REPL：
 
 ```text
 amcl > new "Survival" --version 1.21.4 --loader fabric
@@ -748,17 +836,19 @@ amcl > launch "Survival"
 
 实现：
 
-- `cli.Run` 负责终端、补全、历史；
-- `cli.Execute` 按命令分发；
-- `commands.go` 实现具体命令；
+- `modes` 注册 `web` / `cli` 入口，默认 `web`；
+- `cli.Run` 是无子命令时的模式入口，进入 REPL；
+- `CLI.Run` 负责终端、补全、历史；
+- `CLI.Execute` 按命令分发到 `instance.go`、`account.go`、`mod.go` 等文件；
 - `render.go` 负责安装进度。
 
-一次性命令：
+一次性命令必须显式指定 CLI 模式：
 
 ```bash
-amcl list
-amcl mods install "Survival" AANobbMI
-amcl launch "Survival"
+amcl cli list
+amcl cli mods install "Survival" AANobbMI
+amcl cli launch "Survival"
+amcl cli pack install /path/to/pack.mrpack
 ```
 
 ---
@@ -846,7 +936,7 @@ amcl config set curseforge-key <key>
 ### 主题/导航闪烁
 
 - 主题：View Transition + `.theme-instant`；
-- 内容：先 `tHTML` 翻译再插入 DOM；
+- 内容：模板直接使用 `i18conv` 输出目标语言，再写入 DOM；
 - 侧栏：导航时只更新 active，不重建实例列表。
 
 ---
@@ -857,7 +947,7 @@ amcl config set curseforge-key <key>
 gofmt -w .
 go test -count=1 ./...
 go vet ./...
-node --check internal/web/assets/app.js
+for f in internal/web/assets/js/*.js; do node --check "$f"; done
 node --check internal/web/assets/i18n.js
 ./build.sh
 ```
@@ -879,7 +969,7 @@ node --check internal/web/assets/i18n.js
 
 ## 17. 设计取舍与限制
 
-- **没有使用前端框架**：减少构建步骤，所有资源可直接嵌入二进制；代价是 `app.js` 较大。
+- **没有使用前端框架**：减少构建步骤，所有资源可直接嵌入二进制；模块按职责拆分，浏览器直接加载。
 - **没有使用数据库**：配置/实例/账户用 JSON，易读易迁移；代价是写操作需要整体保存。
 - **没有内置 Java**：依赖用户环境或手动指定路径。
 - **Forge/NeoForge 依赖官方 installer**：行为与官方一致，但需要 Java，且 installer 输出可能不稳定。

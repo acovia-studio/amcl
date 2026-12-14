@@ -1,8 +1,6 @@
 package core
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -16,8 +14,8 @@ const (
 	LoaderForge    = "forge"
 	LoaderNeoForge = "neoforge"
 
-	DefaultWindowWidth  = 854
-	DefaultWindowHeight = 480
+	DefaultWindowWidth  = 960
+	DefaultWindowHeight = 540
 )
 
 var LoaderTypes = []string{
@@ -30,7 +28,6 @@ var LoaderTypes = []string{
 
 // Instance is one launchable game installation.
 type Instance struct {
-	ID            string     `json:"id"`
 	Name          string     `json:"name"`
 	Version       string     `json:"version"`
 	Loader        string     `json:"loader"`
@@ -63,23 +60,23 @@ func (in *Instance) Normalize(dataDir string) {
 	if in.Loader == LoaderVanilla {
 		in.LoaderVersion = ""
 	}
-	if in.MemoryMB <= 0 {
-		in.MemoryMB = DefaultMemoryMB
+	if in.MemoryMB < 0 {
+		in.MemoryMB = 0
 	}
-	if in.MemoryMB < 256 {
+	if in.MemoryMB > 0 && in.MemoryMB < 256 {
 		in.MemoryMB = 256
 	}
-	if in.MinMemoryMB <= 0 || in.MinMemoryMB > in.MemoryMB {
-		in.MinMemoryMB = DefaultMinMemoryMB
-		if in.MinMemoryMB > in.MemoryMB {
-			in.MinMemoryMB = in.MemoryMB
-		}
+	if in.MinMemoryMB < 0 {
+		in.MinMemoryMB = 0
+	}
+	if in.MemoryMB > 0 && in.MinMemoryMB > in.MemoryMB {
+		in.MinMemoryMB = in.MemoryMB
 	}
 	if in.VersionID == "" {
 		in.VersionID = in.ResolvedVersionID()
 	}
-	if in.GameDir == "" {
-		in.GameDir = filepath.Join(dataDir, "instances", in.ID, "minecraft")
+	if in.GameDir == "" && in.Name != "" {
+		in.GameDir = filepath.Join(dataDir, "instances", in.Name, "minecraft")
 	}
 	if in.UpdatedAt.IsZero() {
 		in.UpdatedAt = time.Now()
@@ -149,12 +146,42 @@ func (in Instance) WindowSize() (int, int) {
 	return width, height
 }
 
-func ValidateInstance(in Instance) error {
-	if in.Name == "" {
+func ValidateInstanceName(name string) error {
+	if name == "" {
 		return fmt.Errorf("instance name is required")
 	}
-	if len([]rune(in.Name)) > 64 {
+	if len([]rune(name)) > 64 {
 		return fmt.Errorf("instance name must be at most 64 characters")
+	}
+	if name == "." || name == ".." {
+		return fmt.Errorf("instance name is reserved")
+	}
+	if strings.TrimSpace(name) != name {
+		return fmt.Errorf("instance name cannot start or end with spaces")
+	}
+	if strings.HasSuffix(name, ".") {
+		return fmt.Errorf("instance name cannot end with a dot")
+	}
+	for _, char := range name {
+		if char < 0x20 || char == 0x7f {
+			return fmt.Errorf("instance name contains a control character")
+		}
+		if strings.ContainsRune(`/\:*?"<>|`, char) {
+			return fmt.Errorf("instance name cannot contain %q", char)
+		}
+	}
+	base := strings.ToUpper(strings.TrimSuffix(name, filepath.Ext(name)))
+	switch base {
+	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9":
+		return fmt.Errorf("instance name is reserved by the filesystem")
+	}
+	return nil
+}
+
+func ValidateInstance(in Instance) error {
+	if err := ValidateInstanceName(in.Name); err != nil {
+		return err
 	}
 	if in.Version == "" {
 		return fmt.Errorf("a Minecraft version is required")
@@ -165,8 +192,14 @@ func ValidateInstance(in Instance) error {
 	if in.Loader != LoaderVanilla && in.LoaderVersion == "" {
 		return fmt.Errorf("%s requires a loader version", in.Loader)
 	}
-	if in.MemoryMB < 256 {
-		return fmt.Errorf("memory must be at least 256 MiB")
+	if in.MemoryMB != 0 && in.MemoryMB < 256 {
+		return fmt.Errorf("memory must be 0 (automatic) or at least 256 MiB")
+	}
+	if in.MinMemoryMB < 0 {
+		return fmt.Errorf("initial memory cannot be negative")
+	}
+	if in.MemoryMB > 0 && in.MinMemoryMB > in.MemoryMB {
+		return fmt.Errorf("initial memory cannot exceed maximum memory")
 	}
 	return nil
 }
@@ -178,12 +211,4 @@ func IsLoader(value string) bool {
 		}
 	}
 	return false
-}
-
-func NewInstanceID() string {
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		return fmt.Sprintf("inst_%d", time.Now().UnixNano())
-	}
-	return "inst_" + hex.EncodeToString(suffix)
 }

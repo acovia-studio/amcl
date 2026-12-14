@@ -21,7 +21,7 @@ type modsFile struct {
 }
 
 func (c *Client) modsMetadataPath(instance *Instance) string {
-	return filepath.Join(c.DataDir, "instances", instance.ID, "mods.json")
+	return filepath.Join(c.DataDir, "instances", instance.Name, "mods.json")
 }
 
 func (c *Client) modRecords(instance *Instance) []modRecord {
@@ -61,17 +61,6 @@ func (c *Client) upsertModRecord(instance *Instance, record modRecord) error {
 		next = append(next, record)
 	}
 	return c.saveModRecordsLocked(instance, next)
-}
-
-func (c *Client) recordForFilename(instance *Instance, filename string) (modRecord, bool) {
-	c.modsMu.Lock()
-	defer c.modsMu.Unlock()
-	for _, record := range c.modRecordsLocked(instance) {
-		if record.Filename == filename {
-			return record, true
-		}
-	}
-	return modRecord{}, false
 }
 
 func (c *Client) recordForProject(instance *Instance, provider, projectID string) (modRecord, bool) {

@@ -288,15 +288,19 @@ func StartProcess(ctx context.Context, spec *LaunchSpec, onLine func(string)) (*
 	command.Dir = spec.Dir
 	command.Env = spec.Env
 
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		return nil, err
+	logPath := filepath.Join(spec.Dir, "logs", "amcl-console.log")
+	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+		return nil, fmt.Errorf("create game log directory: %w", err)
 	}
-	stderr, err := command.StderrPipe()
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open game log: %w", err)
 	}
+	command.Stdout = logFile
+	command.Stderr = logFile
+	detach(command)
 	if err := command.Start(); err != nil {
+		_ = logFile.Close()
 		return nil, fmt.Errorf("failed to start Java: %w", err)
 	}
 
@@ -306,26 +310,10 @@ func StartProcess(ctx context.Context, spec *LaunchSpec, onLine func(string)) (*
 		finished:  make(chan struct{}),
 	}
 
-	var scanners sync.WaitGroup
-	scanners.Add(2)
-	scanErr := make(chan error, 2)
+	go tailProcessLog(logPath, running.finished, onLine)
 	go func() {
-		defer scanners.Done()
-		scanErr <- scanOutput(stdout, onLine)
-	}()
-	go func() {
-		defer scanners.Done()
-		scanErr <- scanOutput(stderr, onLine)
-	}()
-	go func() {
-		scanners.Wait()
-		close(scanErr)
 		err := command.Wait()
-		for scanFailure := range scanErr {
-			if err == nil {
-				err = scanFailure
-			}
-		}
+		_ = logFile.Close()
 		running.err = err
 		close(running.finished)
 	}()
@@ -341,6 +329,63 @@ func scanOutput(reader io.Reader, handle func(string)) error {
 	}
 	formatter.Flush()
 	return scanner.Err()
+}
+
+// tailProcessLog follows the console log file. Redirecting the game's output
+// to a file instead of an inherited pipe keeps it independent from the
+// launcher: the game keeps running and writing after the launcher exits.
+func tailProcessLog(path string, done <-chan struct{}, onLine func(string)) {
+	formatter := newLogFormatter(onLine)
+	var offset int64
+	pending := ""
+	read := func() {
+		info, err := os.Stat(path)
+		if err != nil {
+			return
+		}
+		if info.Size() < offset {
+			offset = 0
+			pending = ""
+		}
+		if info.Size() <= offset {
+			return
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return
+		}
+		defer file.Close()
+		if _, err := file.Seek(offset, io.SeekStart); err != nil {
+			return
+		}
+		data, err := io.ReadAll(file)
+		if err != nil {
+			return
+		}
+		offset += int64(len(data))
+		pending += string(data)
+		for {
+			index := strings.IndexByte(pending, '\n')
+			if index < 0 {
+				return
+			}
+			formatter.Line(strings.TrimSuffix(pending[:index], "\r"))
+			pending = pending[index+1:]
+		}
+	}
+	for {
+		read()
+		select {
+		case <-done:
+			read()
+			if pending != "" {
+				formatter.Line(strings.TrimSuffix(pending, "\r"))
+			}
+			formatter.Flush()
+			return
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 func (c *Client) classpath(resolved *ResolvedVersion, features Features) (string, error) {

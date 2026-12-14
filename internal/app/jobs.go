@@ -64,19 +64,19 @@ func (h *Hub) Publish(event Event) {
 type Job struct {
 	mu sync.RWMutex
 
-	ID         string
-	Kind       string
-	Target     string
-	InstanceID string
-	Status     string
-	Stage      string
-	Message    string
-	Error      string
-	Progress   core.Progress
-	StartedAt  time.Time
-	FinishedAt *time.Time
-	DeviceCode *core.DeviceCode
-	Result     any
+	ID           string
+	Kind         string
+	Target       string
+	InstanceName string
+	Status       string
+	Stage        string
+	Message      string
+	Error        string
+	Progress     core.Progress
+	StartedAt    time.Time
+	FinishedAt   *time.Time
+	DeviceCode   *core.DeviceCode
+	Result       any
 
 	logs              []string
 	lastLoggedStage   string
@@ -86,39 +86,39 @@ type Job struct {
 }
 
 type JobSnapshot struct {
-	ID         string           `json:"id"`
-	Kind       string           `json:"kind"`
-	Target     string           `json:"target"`
-	InstanceID string           `json:"instance_id,omitempty"`
-	Status     string           `json:"status"`
-	Stage      string           `json:"stage,omitempty"`
-	Message    string           `json:"message,omitempty"`
-	Error      string           `json:"error,omitempty"`
-	Progress   core.Progress    `json:"progress"`
-	StartedAt  time.Time        `json:"started_at"`
-	FinishedAt *time.Time       `json:"finished_at,omitempty"`
-	DeviceCode *core.DeviceCode `json:"device_code,omitempty"`
-	Result     any              `json:"result,omitempty"`
-	Logs       []string         `json:"logs,omitempty"`
+	ID           string           `json:"id"`
+	Kind         string           `json:"kind"`
+	Target       string           `json:"target"`
+	InstanceName string           `json:"instance_name,omitempty"`
+	Status       string           `json:"status"`
+	Stage        string           `json:"stage,omitempty"`
+	Message      string           `json:"message,omitempty"`
+	Error        string           `json:"error,omitempty"`
+	Progress     core.Progress    `json:"progress"`
+	StartedAt    time.Time        `json:"started_at"`
+	FinishedAt   *time.Time       `json:"finished_at,omitempty"`
+	DeviceCode   *core.DeviceCode `json:"device_code,omitempty"`
+	Result       any              `json:"result,omitempty"`
+	Logs         []string         `json:"logs,omitempty"`
 }
 
 func (j *Job) Snapshot(withLogs bool) *JobSnapshot {
 	j.mu.RLock()
 	defer j.mu.RUnlock()
 	snapshot := &JobSnapshot{
-		ID:         j.ID,
-		Kind:       j.Kind,
-		Target:     j.Target,
-		InstanceID: j.InstanceID,
-		Status:     j.Status,
-		Stage:      j.Stage,
-		Message:    j.Message,
-		Error:      j.Error,
-		Progress:   j.Progress,
-		StartedAt:  j.StartedAt,
-		FinishedAt: j.FinishedAt,
-		DeviceCode: j.DeviceCode,
-		Result:     j.Result,
+		ID:           j.ID,
+		Kind:         j.Kind,
+		Target:       j.Target,
+		InstanceName: j.InstanceName,
+		Status:       j.Status,
+		Stage:        j.Stage,
+		Message:      j.Message,
+		Error:        j.Error,
+		Progress:     j.Progress,
+		StartedAt:    j.StartedAt,
+		FinishedAt:   j.FinishedAt,
+		DeviceCode:   j.DeviceCode,
+		Result:       j.Result,
 	}
 	if withLogs {
 		snapshot.Logs = append([]string(nil), j.logs...)
@@ -191,7 +191,7 @@ func (j *Job) publishLog(line string) {
 	if line == "" || j.hub == nil {
 		return
 	}
-	j.hub.Publish(Event{Type: "log", Job: &JobSnapshot{ID: j.ID, InstanceID: j.InstanceID}, Line: line})
+	j.hub.Publish(Event{Type: "log", Job: &JobSnapshot{ID: j.ID, InstanceName: j.InstanceName}, Line: line})
 }
 
 func (j *Job) Log(line string) {
@@ -234,18 +234,18 @@ func NewJobs(hub *Hub) *Jobs {
 	return &Jobs{jobs: make(map[string]*Job), hub: hub}
 }
 
-func (js *Jobs) Start(kind, target, instanceID string, run func(ctx context.Context, job *Job) (any, error)) *Job {
+func (js *Jobs) Start(kind, target, instanceName string, run func(ctx context.Context, job *Job) (any, error)) *Job {
 	base, cancel := context.WithCancel(context.Background())
 	job := &Job{
-		ID:         newJobID(),
-		Kind:       kind,
-		Target:     target,
-		InstanceID: instanceID,
-		Status:     "queued",
-		Stage:      "queued",
-		StartedAt:  time.Now(),
-		cancel:     cancel,
-		hub:        js.hub,
+		ID:           newJobID(),
+		Kind:         kind,
+		Target:       target,
+		InstanceName: instanceName,
+		Status:       "queued",
+		Stage:        "queued",
+		StartedAt:    time.Now(),
+		cancel:       cancel,
+		hub:          js.hub,
 	}
 
 	js.mu.Lock()
@@ -294,6 +294,33 @@ func (js *Jobs) Start(kind, target, instanceID string, run func(ctx context.Cont
 
 	js.hub.Publish(Event{Type: "job", Job: job.Snapshot(false)})
 	return job
+}
+
+func (js *Jobs) ActiveFor(instanceName string) bool {
+	js.mu.RLock()
+	defer js.mu.RUnlock()
+	for _, job := range js.jobs {
+		if job.InstanceName == instanceName && (job.Status == "running" || job.Status == "queued") {
+			return true
+		}
+	}
+	return false
+}
+
+func (js *Jobs) RenameInstance(previousName, instanceName string) {
+	js.mu.RLock()
+	jobs := make([]*Job, 0, len(js.jobs))
+	for _, job := range js.jobs {
+		jobs = append(jobs, job)
+	}
+	js.mu.RUnlock()
+	for _, job := range jobs {
+		job.mu.Lock()
+		if job.InstanceName == previousName {
+			job.InstanceName = instanceName
+		}
+		job.mu.Unlock()
+	}
 }
 
 func (js *Jobs) Get(id string) (*Job, bool) {

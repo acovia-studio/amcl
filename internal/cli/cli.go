@@ -51,7 +51,6 @@ func (c *CLI) Run(ctx context.Context) error {
 
 	record.Printf("Acovia Minecraft Launcher %s\n", app.Version)
 	record.Println("Type 'help' for commands, 'exit' to quit.")
-	record.Println()
 
 	for {
 		var line string
@@ -98,7 +97,7 @@ func (c *CLI) Execute(ctx context.Context, args []string) error {
 	args = args[1:]
 
 	switch command {
-	case "help", "h", "?":
+	case "help", "h", "?", "--help", "-h":
 		return c.help(args)
 	case "about":
 		return c.about()
@@ -127,6 +126,8 @@ func (c *CLI) Execute(ctx context.Context, args []string) error {
 		return c.loaders(ctx, args)
 	case "mods":
 		return c.mods(ctx, args)
+	case "pack", "modpack":
+		return c.pack(ctx, args)
 	case "java", "javas":
 		return c.java()
 	case "accounts", "account":
@@ -312,9 +313,9 @@ func quoteCandidate(value string) string {
 func optionCandidates(command string) []string {
 	switch command {
 	case "new", "create", "add":
-		return []string{"--version", "--loader", "--loader-version", "--memory", "--min-memory", "--server", "--width", "--height", "--fullscreen", "--windowed", "--account", "--java"}
+		return []string{"--version", "--loader", "--loader-version", "--memory", "--min-memory", "--server", "--fullscreen", "--windowed", "--account", "--java"}
 	case "edit", "set":
-		return []string{"--name", "--version", "--loader", "--loader-version", "--memory", "--min-memory", "--server", "--width", "--height", "--fullscreen", "--windowed", "--account", "--java"}
+		return []string{"--name", "--version", "--loader", "--loader-version", "--memory", "--min-memory", "--server", "--fullscreen", "--windowed", "--account", "--java"}
 	case "rm", "remove", "delete":
 		return []string{"--files", "--yes"}
 	case "install", "download", "launch", "run", "play":

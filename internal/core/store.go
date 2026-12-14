@@ -16,6 +16,16 @@ type instancesFile struct {
 	Instances []Instance `json:"instances"`
 }
 
+type legacyInstance struct {
+	Instance
+	ID string `json:"id,omitempty"`
+}
+
+type legacyInstancesFile struct {
+	Version   int              `json:"version"`
+	Instances []legacyInstance `json:"instances"`
+}
+
 type accountsFile struct {
 	Version int       `json:"version"`
 	Default string    `json:"default,omitempty"`
@@ -58,21 +68,27 @@ func OpenStore(dataDir string) (*Store, error) {
 		}
 	}
 
-	var instances instancesFile
-	if err := readJSON(filepath.Join(absolute, "instances.json"), &instances, true); err != nil {
+	var stored legacyInstancesFile
+	if err := readJSON(filepath.Join(absolute, "instances.json"), &stored, true); err != nil {
 		return nil, err
 	}
-	for index := range instances.Instances {
-		instances.Instances[index].Normalize(absolute)
-		// Repair the layout written by early builds, where the id was
-		// generated after the default game directory was chosen.
-		legacyDefault := filepath.Join(absolute, "instances", "minecraft")
-		if instances.Instances[index].ID != "" && instances.Instances[index].GameDir == legacyDefault {
-			instances.Instances[index].GameDir = filepath.Join(absolute, "instances", instances.Instances[index].ID, "minecraft")
+	migrated := false
+	seen := make(map[string]bool, len(stored.Instances))
+	for _, entry := range stored.Instances {
+		instance, changed, err := store.migrateInstance(entry)
+		if err != nil {
+			return nil, err
 		}
+		migrated = migrated || changed
+		instance.Normalize(absolute)
+		key := strings.ToLower(instance.Name)
+		if seen[key] {
+			return nil, fmt.Errorf("instance name already exists: %s", instance.Name)
+		}
+		seen[key] = true
+		store.instances = append(store.instances, instance)
 	}
-	store.instances = instances.Instances
-	if store.migrateInstanceIDs() {
+	if migrated {
 		if err := store.saveInstancesLocked(); err != nil {
 			return nil, err
 		}
@@ -128,11 +144,7 @@ func (s *Store) Instances() []Instance {
 	result := make([]Instance, len(s.instances))
 	copy(result, s.instances)
 	sort.Slice(result, func(i, j int) bool {
-		left, right := strings.ToLower(result[i].Name), strings.ToLower(result[j].Name)
-		if left == right {
-			return result[i].ID < result[j].ID
-		}
-		return left < right
+		return strings.ToLower(result[i].Name) < strings.ToLower(result[j].Name)
 	})
 	return result
 }
@@ -146,7 +158,7 @@ func (s *Store) Instance(key string) (Instance, error) {
 func (s *Store) instanceLocked(key string) (Instance, error) {
 	key = strings.TrimSpace(key)
 	for _, instance := range s.instances {
-		if instance.ID == key || strings.EqualFold(instance.Name, key) {
+		if strings.EqualFold(instance.Name, key) {
 			return instance, nil
 		}
 	}
@@ -154,9 +166,6 @@ func (s *Store) instanceLocked(key string) (Instance, error) {
 }
 
 func (s *Store) CreateInstance(instance Instance) (Instance, error) {
-	if instance.ID == "" {
-		instance.ID = NewInstanceID()
-	}
 	instance.VersionID = ""
 	instance.Normalize(s.dataDir)
 	if err := ValidateInstance(instance); err != nil {
@@ -168,13 +177,6 @@ func (s *Store) CreateInstance(instance Instance) (Instance, error) {
 	for _, existing := range s.instances {
 		if strings.EqualFold(existing.Name, instance.Name) {
 			return Instance{}, fmt.Errorf("instance name already exists: %s", instance.Name)
-		}
-	}
-	for _, existing := range s.instances {
-		if existing.ID == instance.ID {
-			instance.ID = NewInstanceID()
-			instance.GameDir = filepath.Join(s.dataDir, "instances", instance.ID, "minecraft")
-			break
 		}
 	}
 	now := time.Now()
@@ -190,7 +192,12 @@ func (s *Store) CreateInstance(instance Instance) (Instance, error) {
 	return instance, nil
 }
 
-func (s *Store) UpdateInstance(instance Instance) (Instance, error) {
+func (s *Store) UpdateInstance(previousName string, instance Instance) (Instance, error) {
+	if instance.GameDir == "" {
+		if existing, err := s.Instance(previousName); err == nil {
+			instance.GameDir = existing.GameDir
+		}
+	}
 	instance.Normalize(s.dataDir)
 	if err := ValidateInstance(instance); err != nil {
 		return Instance{}, err
@@ -200,7 +207,7 @@ func (s *Store) UpdateInstance(instance Instance) (Instance, error) {
 	defer s.mu.Unlock()
 	index := -1
 	for i, existing := range s.instances {
-		if existing.ID == instance.ID {
+		if strings.EqualFold(existing.Name, previousName) {
 			index = i
 			continue
 		}
@@ -209,7 +216,7 @@ func (s *Store) UpdateInstance(instance Instance) (Instance, error) {
 		}
 	}
 	if index < 0 {
-		return Instance{}, fmt.Errorf("instance not found: %s", instance.ID)
+		return Instance{}, fmt.Errorf("instance not found: %s", previousName)
 	}
 	old := s.instances[index]
 	instance.CreatedAt = old.CreatedAt
@@ -222,15 +229,77 @@ func (s *Store) UpdateInstance(instance Instance) (Instance, error) {
 		instance.Installed = false
 		instance.InstalledAt = nil
 	}
-	if instance.GameDir == "" {
-		instance.GameDir = old.GameDir
+
+	oldRoot := filepath.Join(s.dataDir, "instances", old.Name)
+	newRoot := filepath.Join(s.dataDir, "instances", instance.Name)
+	moved := false
+	if oldRoot != newRoot {
+		var err error
+		moved, err = s.moveInstanceRoot(oldRoot, newRoot)
+		if err != nil {
+			return Instance{}, err
+		}
+		instance.GameDir = remapInstancePath(instance.GameDir, oldRoot, newRoot)
 	}
+
 	s.instances[index] = instance
 	if err := s.saveInstancesLocked(); err != nil {
 		s.instances[index] = old
+		if moved {
+			_ = os.Rename(newRoot, oldRoot)
+		}
 		return Instance{}, err
 	}
 	return instance, nil
+}
+
+func (s *Store) moveInstanceRoot(oldRoot, newRoot string) (bool, error) {
+	if _, err := os.Stat(oldRoot); err != nil {
+		return false, nil
+	}
+	if _, err := os.Stat(newRoot); err == nil {
+		if strings.EqualFold(oldRoot, newRoot) {
+			temporary := oldRoot + ".rename"
+			if err := os.Rename(oldRoot, temporary); err != nil {
+				return false, fmt.Errorf("rename instance directory: %w", err)
+			}
+			if err := os.Rename(temporary, newRoot); err != nil {
+				_ = os.Rename(temporary, oldRoot)
+				return false, fmt.Errorf("rename instance directory: %w", err)
+			}
+			return true, nil
+		}
+		return false, fmt.Errorf("instance directory already exists: %s", newRoot)
+	}
+	if err := os.MkdirAll(filepath.Dir(newRoot), 0o755); err != nil {
+		return false, err
+	}
+	if err := os.Rename(oldRoot, newRoot); err != nil {
+		return false, fmt.Errorf("rename instance directory: %w", err)
+	}
+	return true, nil
+}
+
+func remapInstancePath(path, oldRoot, newRoot string) string {
+	if path == "" || oldRoot == "" || newRoot == "" || oldRoot == newRoot {
+		return path
+	}
+	absolutePath, err := filepath.Abs(path)
+	if err != nil {
+		return path
+	}
+	absoluteOld, err := filepath.Abs(oldRoot)
+	if err != nil {
+		return path
+	}
+	if absolutePath == absoluteOld {
+		return newRoot
+	}
+	prefix := absoluteOld + string(filepath.Separator)
+	if strings.HasPrefix(absolutePath, prefix) {
+		return filepath.Join(newRoot, strings.TrimPrefix(absolutePath, prefix))
+	}
+	return path
 }
 
 func (s *Store) MarkInstalled(id string, versionID string) error {
@@ -243,40 +312,40 @@ func (s *Store) MarkInstalled(id string, versionID string) error {
 	})
 }
 
-func (s *Store) mutateInstance(id string, mutate func(*Instance)) error {
+func (s *Store) mutateInstance(name string, mutate func(*Instance)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for index := range s.instances {
-		if s.instances[index].ID != id {
+		if !strings.EqualFold(s.instances[index].Name, name) {
 			continue
 		}
 		mutate(&s.instances[index])
 		return s.saveInstancesLocked()
 	}
-	return fmt.Errorf("instance not found: %s", id)
+	return fmt.Errorf("instance not found: %s", name)
 }
 
-func (s *Store) DeleteInstance(id string, deleteFiles bool) error {
+func (s *Store) DeleteInstance(name string, deleteFiles bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	index := -1
 	var instance Instance
 	for i, existing := range s.instances {
-		if existing.ID == id || strings.EqualFold(existing.Name, id) {
+		if strings.EqualFold(existing.Name, name) {
 			index = i
 			instance = existing
 			break
 		}
 	}
 	if index < 0 {
-		return fmt.Errorf("instance not found: %s", id)
+		return fmt.Errorf("instance not found: %s", name)
 	}
 	s.instances = append(s.instances[:index], s.instances[index+1:]...)
 	if err := s.saveInstancesLocked(); err != nil {
 		return err
 	}
-	if deleteFiles && instance.GameDir != "" {
-		root := filepath.Join(s.dataDir, "instances", instance.ID)
+	if deleteFiles && instance.Name != "" {
+		root := filepath.Join(s.dataDir, "instances", instance.Name)
 		absRoot, err := filepath.Abs(root)
 		if err == nil && strings.HasPrefix(absRoot, s.dataDir+string(filepath.Separator)) {
 			if err := os.RemoveAll(absRoot); err != nil {
@@ -288,7 +357,7 @@ func (s *Store) DeleteInstance(id string, deleteFiles bool) error {
 }
 
 func (s *Store) saveInstancesLocked() error {
-	data, err := json.MarshalIndent(instancesFile{Version: 1, Instances: s.instances}, "", "  ")
+	data, err := json.MarshalIndent(instancesFile{Version: 2, Instances: s.instances}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -296,42 +365,43 @@ func (s *Store) saveInstancesLocked() error {
 	return writeFileAtomic(filepath.Join(s.dataDir, "instances.json"), data, 0o600)
 }
 
-// migrateInstanceIDs moves instances created by older builds (name-slug plus
-// six hex digits) to the uniform inst_<hex> format. The whole instance root
-// is renamed so mods.json and the game directory stay together.
-func (s *Store) migrateInstanceIDs() bool {
-	changed := false
-	for index := range s.instances {
-		instance := &s.instances[index]
-		if instance.ID == "" || strings.HasPrefix(instance.ID, "inst_") {
-			continue
-		}
-		oldRoot := filepath.Join(s.dataDir, "instances", instance.ID)
-		newID := NewInstanceID()
-		newRoot := filepath.Join(s.dataDir, "instances", newID)
-		if _, err := os.Stat(oldRoot); err == nil {
-			if _, err := os.Stat(newRoot); err == nil {
-				continue
-			}
-			if err := os.Rename(oldRoot, newRoot); err != nil {
-				continue
-			}
-		}
-		if instance.GameDir != "" {
-			oldAbs, oldErr := filepath.Abs(oldRoot)
-			gameAbs, gameErr := filepath.Abs(instance.GameDir)
-			if oldErr == nil && gameErr == nil {
-				if gameAbs == oldAbs {
-					instance.GameDir = newRoot
-				} else if strings.HasPrefix(gameAbs, oldAbs+string(filepath.Separator)) {
-					instance.GameDir = filepath.Join(newRoot, strings.TrimPrefix(gameAbs, oldAbs+string(filepath.Separator)))
-				}
-			}
-		}
-		instance.ID = newID
+// migrateInstance moves instances created by older builds from the random id
+// directory to a directory named after the instance.
+func (s *Store) migrateInstance(entry legacyInstance) (Instance, bool, error) {
+	instance := entry.Instance
+	if err := ValidateInstanceName(instance.Name); err != nil {
+		return Instance{}, false, err
+	}
+	changed := entry.ID != ""
+	instancesRoot := filepath.Join(s.dataDir, "instances")
+	newRoot := filepath.Join(instancesRoot, instance.Name)
+	oldRoot := ""
+	if entry.ID != "" {
+		oldRoot = filepath.Join(instancesRoot, entry.ID)
+	}
+	legacyDefault := filepath.Join(instancesRoot, "minecraft")
+	if instance.GameDir == "" || instance.GameDir == legacyDefault {
+		instance.GameDir = filepath.Join(newRoot, "minecraft")
 		changed = true
 	}
-	return changed
+	if oldRoot != "" {
+		if mapped := remapInstancePath(instance.GameDir, oldRoot, newRoot); mapped != instance.GameDir {
+			instance.GameDir = mapped
+			changed = true
+		}
+		if oldRoot != newRoot {
+			if _, err := os.Stat(oldRoot); err == nil {
+				if _, err := os.Stat(newRoot); err == nil {
+					return Instance{}, false, fmt.Errorf("cannot migrate instance %s: %s already exists", instance.Name, newRoot)
+				}
+				if err := os.Rename(oldRoot, newRoot); err != nil {
+					return Instance{}, false, fmt.Errorf("migrate instance %s: %w", instance.Name, err)
+				}
+				changed = true
+			}
+		}
+	}
+	return instance, changed, nil
 }
 
 func (s *Store) Accounts() []Account {

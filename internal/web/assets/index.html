@@ -32,38 +32,38 @@
 	<script src="/assets/init.js"></script>
 	<script src="/assets/i18n.js"></script>
 	<link rel="stylesheet" href="/assets/style.css">
-	<script src="/assets/app.js" defer></script>
+	<script type="module" src="/assets/js/main.js"></script>
 </head>
 
 <body>
-	<a class="skip-link" href="#main-content">Skip to content</a>
+	<a class="skip-link" href="#main-content" data-i18n="ui.skip_to_content">Skip to content</a>
 
 	<div class="app">
 		<header class="topbar">
 			<div class="topbar-inner">
-				<button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false">
+				<button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu" data-i18n-aria-label="ui.menu" aria-expanded="false">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 						<path d="M4 7h16M4 12h16M4 17h16" />
 					</svg>
 				</button>
-				<a class="brand" href="#/" aria-label="Acovia Minecraft Launcher">
+				<a class="brand" href="#/" aria-label="Acovia MC Launcher" data-i18n-aria-label="ui.acovia_mc_launcher">
 					<img class="brand-logo" src="/assets/acovia-hexagon.svg" alt="">
 					<span class="brand-name">Acovia MC</span>
 					<span class="brand-tag">Launcher</span>
 				</a>
-				<nav class="nav" aria-label="Main">
-					<a class="nav-link" href="#/" data-nav="overview">Overview</a>
-					<a class="nav-link" href="#/tasks" data-nav="tasks">Tasks</a>
+				<nav class="nav" aria-label="Main" data-i18n-aria-label="ui.main_navigation">
+					<a class="nav-link" href="#/" data-nav="overview" data-i18n="ui.overview">Overview</a>
+					<a class="nav-link" href="#/tasks" data-nav="tasks" data-i18n="ui.tasks">Tasks</a>
 				</nav>
 				<div class="topbar-actions">
-					<span class="live-pill" id="live-pill" title="Event stream">
-						<span class="live-dot"></span><span id="live-text">Connecting</span>
+					<span class="live-pill" id="live-pill" title="Event stream" data-i18n-title="ui.event_stream">
+						<span class="live-dot"></span><span id="live-text" data-i18n="ui.connecting">Connecting</span>
 					</span>
-					<button class="lang-button" type="button" data-action="pick-language" aria-label="Language" title="Language">
+					<button class="lang-button" type="button" data-action="pick-language" aria-label="Language" title="Language" data-i18n-aria-label="ui.language" data-i18n-title="ui.language">
 						<span id="lang-value">EN</span>
 						<svg class="picker-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
 					</button>
-					<button class="icon-btn theme-btn" id="theme-btn" type="button" aria-label="Toggle theme" title="Toggle theme">
+					<button class="icon-btn theme-btn" id="theme-btn" type="button" aria-label="Toggle theme" title="Toggle theme" data-i18n-aria-label="ui.toggle_theme" data-i18n-title="ui.toggle_theme">
 						<svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 							<circle cx="12" cy="12" r="4" />
 							<path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -82,29 +82,29 @@
 			<aside class="sidebar" id="sidebar">
 				<div class="sidebar-inner">
 					<div id="sidebar-default">
-					<nav aria-label="Sidebar">
-						<p class="sidebar-heading">Workspace</p>
+					<nav aria-label="Sidebar" data-i18n-aria-label="ui.sidebar_navigation">
+						<p class="sidebar-heading" data-i18n="ui.workspace">Workspace</p>
 						<ul class="sidebar-list">
-							<li><a class="sidebar-link" href="#/" data-nav="overview"><span>Overview</span></a></li>
-							<li><a class="sidebar-link" href="#/instances" data-nav="instances"><span>Instances</span></a></li>
-							<li><a class="sidebar-link" href="#/versions" data-nav="versions"><span>Versions</span></a></li>
-							<li><a class="sidebar-link" href="#/accounts" data-nav="accounts"><span>Accounts</span></a></li>
-							<li><a class="sidebar-link" href="#/settings" data-nav="settings"><span>Settings</span></a></li>
+							<li><a class="sidebar-link" href="#/" data-nav="overview"><span data-i18n="ui.overview">Overview</span></a></li>
+							<li><a class="sidebar-link" href="#/instances" data-nav="instances"><span data-i18n="ui.instances">Instances</span></a></li>
+							<li><a class="sidebar-link" href="#/versions" data-nav="versions"><span data-i18n="ui.versions">Versions</span></a></li>
+							<li><a class="sidebar-link" href="#/accounts" data-nav="accounts"><span data-i18n="ui.accounts">Accounts</span></a></li>
+							<li><a class="sidebar-link" href="#/settings" data-nav="settings"><span data-i18n="ui.settings">Settings</span></a></li>
 						</ul>
-						<p class="sidebar-heading sidebar-heading-gap">Instances</p>
+						<p class="sidebar-heading sidebar-heading-gap" data-i18n="ui.instances">Instances</p>
 						<ul class="sidebar-list" id="sidebar-instances">
-							<li><span class="sidebar-muted">Loading…</span></li>
+							<li><span class="sidebar-muted" data-i18n="ui.loading">Loading…</span></li>
 						</ul>
 					</nav>
 					<div class="sidebar-card">
 						<div class="sidebar-card-head">
-							<p class="sidebar-card-title">Data directory</p>
-							<button class="icon-btn sidebar-card-edit" type="button" data-action="edit-data-dir" aria-label="Change data directory" title="Change data directory">
+							<p class="sidebar-card-title" data-i18n="ui.data_directory">Data directory</p>
+							<button class="icon-btn sidebar-card-edit" type="button" data-action="edit-data-dir" aria-label="Change data directory" title="Change data directory" data-i18n-aria-label="ui.change_data_directory" data-i18n-title="ui.change_data_directory">
 								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
 							</button>
 						</div>
 						<code id="sidebar-datadir">—</code>
-						<p class="sidebar-card-meta"><span id="sidebar-version">amcl</span> · <span>local only</span></p>
+						<p class="sidebar-card-meta"><span id="sidebar-version">amcl</span> · <span data-i18n="ui.local_only">local only</span></p>
 					</div>
 					</div>
 					<div id="sidebar-edit" hidden></div>
@@ -114,9 +114,9 @@
 			<main class="main" id="main-content">
 				<div class="view" id="view">
 					<div class="loading-block">
-						<p class="eyebrow">ACOVIA MINECRAFT LAUNCHER</p>
-						<h1>Loading</h1>
-						<p class="lead">Reading the local launcher state…</p>
+						<p class="eyebrow" data-i18n="ui.acovia_minecraft_launcher">ACOVIA MINECRAFT LAUNCHER</p>
+						<h1 data-i18n="ui.loading_2">Loading</h1>
+						<p class="lead" data-i18n="ui.reading_the_local_launcher_state">Reading the local launcher state…</p>
 					</div>
 				</div>
 			</main>
@@ -126,8 +126,8 @@
 	<div class="modal-backdrop" id="modal-backdrop" hidden>
 		<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
 			<div class="modal-head">
-				<h2 id="modal-title">Dialog</h2>
-				<button class="icon-btn" type="button" data-action="close-modal" aria-label="Close">
+				<h2 id="modal-title" data-i18n="ui.dialog">Dialog</h2>
+				<button class="icon-btn" type="button" data-action="close-modal" aria-label="Close" data-i18n-aria-label="ui.close">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 						<path d="m6 6 12 12M18 6 6 18" />
 					</svg>
@@ -142,21 +142,21 @@
 	<div class="modal-backdrop picker-backdrop" id="picker-backdrop" hidden>
 		<div class="modal picker-modal" role="dialog" aria-modal="true" aria-labelledby="picker-title">
 			<div class="modal-head">
-				<h2 id="picker-title">Select version</h2>
-				<button class="icon-btn" type="button" data-action="close-picker" aria-label="Close">
+				<h2 id="picker-title" data-i18n="ui.select_version">Select version</h2>
+				<button class="icon-btn" type="button" data-action="close-picker" aria-label="Close" data-i18n-aria-label="ui.close">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 						<path d="m6 6 12 12M18 6 6 18" />
 					</svg>
 				</button>
 			</div>
 			<div class="picker-search" id="picker-search-wrap">
-				<input id="picker-search" type="search" placeholder="Search" autocomplete="off">
+				<input id="picker-search" type="search" placeholder="Search" data-i18n-placeholder="ui.search" autocomplete="off">
 			</div>
 			<div class="picker-list" id="picker-list" role="listbox"></div>
-			<p class="picker-empty" id="picker-empty" hidden>No results</p>
+			<p class="picker-empty" id="picker-empty" hidden data-i18n="ui.no_results">No results</p>
 			<div class="picker-custom" id="picker-custom" hidden>
-				<input id="picker-custom-input" type="text" placeholder="Custom value" autocomplete="off">
-				<button class="btn btn-primary" type="button" data-picker-custom>Use</button>
+				<input id="picker-custom-input" type="text" placeholder="Custom value" data-i18n-placeholder="ui.custom_value" autocomplete="off">
+				<button class="btn btn-primary" type="button" data-picker-custom data-i18n="ui.use">Use</button>
 			</div>
 		</div>
 	</div>
