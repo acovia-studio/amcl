@@ -1,0 +1,256 @@
+# Acovia Minecraft Launcher (amcl)
+
+A small Minecraft Java Edition launcher core written in Go. It installs game
+files, manages isolated instances, prepares Java and classpaths, signs in with
+offline or Microsoft accounts, and starts the game. Two surfaces share the same
+core:
+
+- `amcl` or `amcl cli` opens an interactive command line.
+- `amcl web` serves a local web console.
+
+The web console follows the visual language of
+[docs-go](https://github.com/fovlin/docs-go): neutral surfaces, one blue accent,
+a sticky top bar, a sidebar, and a light/dark theme. It is bilingual (English
+and Simplified Chinese). Every selector uses the same rounded picker dialog;
+long lists are searchable and Java can be entered manually.
+
+## Build
+
+Go 1.27 or newer is required.
+
+```bash
+go build -o amcl .
+./amcl --help
+```
+
+The release helper writes to `build/amcl`:
+
+```bash
+./build.sh
+```
+
+## Quick start
+
+```bash
+./amcl                          # interactive CLI
+./amcl web                      # http://127.0.0.1:3280/
+./amcl login offline Steve
+./amcl versions --limit 10
+./amcl new "Survival" --version 1.21.4 --loader fabric
+./amcl launch "Survival"
+```
+
+`amcl web --addr 127.0.0.1 --port 3280 --open` starts the console and opens a
+browser. It binds to loopback by default; anyone who can reach a non-loopback
+address can launch and delete instances.
+
+## CLI
+
+With no command, `amcl` enters the REPL. It supports history, Tab completion,
+quoted instance names, and progress output.
+
+| Command | Description |
+| --- | --- |
+| `help [command]` | Print the command list or one command's help. |
+| `about` | Program, repository and license information. |
+| `version` | Print the version. |
+| `list [--all]` | List instances. |
+| `new <name> [options]` | Create an instance. |
+| `edit <instance> [options]` | Change an instance. |
+| `rm <instance> [--files] [--yes]` | Delete an instance. |
+| `install <instance>` | Download and verify the instance. |
+| `launch <instance> [--account <name>]` | Start the game. |
+| `stop <instance>` | Stop a running game. |
+| `info <instance>` | Show paths, account, memory and timestamps. |
+| `versions [--all] [--limit N] [--search TEXT]` | List Minecraft versions. |
+| `loaders <loader> <version>` | List loader builds. |
+| `mods search <instance> [query]` | Search mods. |
+| `mods install <instance> <project>` | Install the latest compatible mod. |
+| `mods list <instance>` | List installed mod jars. |
+| `java` | List detected Java installations. |
+| `accounts` | List accounts. |
+| `login offline <name>` | Add an offline account. |
+| `login microsoft [--client-id ID]` | Device-code Microsoft sign-in. |
+| `logout <account>` | Remove an account. |
+| `use <account>` | Set the default account. |
+| `config [get|set]` | Read or change settings. |
+| `where [<instance>]` | Print the data and game directories. |
+| `clear`, `exit` | Clear the terminal or leave the REPL. |
+
+Instance options include `--version`, `--loader`, `--loader-version`,
+`--memory`, `--min-memory`, `--width`, `--height`, `--fullscreen`,
+`--windowed` (new instances start fullscreen by default), `--server`,
+`--account`, and `--java`. New instances are installed immediately.
+
+All commands also work as one-shot invocations, for example:
+
+```bash
+./amcl list
+./amcl launch "Survival"
+```
+
+## Web console
+
+The web console provides:
+
+- Overview cards, quick launch, recent jobs and live console output with
+  search plus first/last-line navigation.
+- Instance creation modal and a dedicated settings page at
+  `#/instances/<id>/edit`. The edit sidebar has two pages, General and Mods,
+  with picker dialogs for Minecraft versions, loaders, loader builds, accounts
+  and Java. New instances install immediately.
+- Version browsing and loader build lookup.
+- Offline and Microsoft accounts.
+- Settings for Java, download source, concurrency, retries, the Microsoft
+  client id and the web address/port.
+- Server-Sent Events for install progress, game output and account sign-in.
+- A Mods page with the installed mod list always visible and an Add mods
+  dialog for Modrinth or CurseForge search, popular mods on open, pagination
+  and installation into the instance. It also checks for updates per mod or
+  for all mods, with an optional required-dependency update.
+
+The API is served under `/api`:
+
+```text
+GET    /api/state
+GET    /api/versions?all=1
+GET    /api/loaders/{loader}/{version}
+GET    /api/mods/search?instance_id=...&provider=modrinth|curseforge&q=...&offset=0&limit=20
+GET    /api/instances/{id}/mods
+POST   /api/instances/{id}/mods
+GET    /api/instances/{id}/mods/updates
+POST   /api/instances/{id}/mods/update
+GET    /api/jobs            GET /api/jobs/{id}
+POST   /api/jobs/{id}/cancel
+GET    /api/events
+POST   /api/instances
+PUT    /api/instances/{id}  DELETE /api/instances/{id}
+POST   /api/instances/{id}/install
+POST   /api/instances/{id}/launch
+POST   /api/instances/{id}/stop
+POST   /api/accounts/offline
+POST   /api/accounts/microsoft
+DELETE /api/accounts/{id}
+POST   /api/accounts/{id}/default
+GET    /api/settings        PUT /api/settings
+```
+
+The frontend is embedded into the binary from `internal/web/assets`.
+
+## Instances and data
+
+The default data directory is platform-specific (`~/.local/share/amcl` on
+Linux, `~/Library/Application Support/amcl` on macOS, `%APPDATA%\amcl` on
+Windows). Override it with `--data-dir` or `AMCL_DATA_DIR`.
+
+```text
+<data>/
+  config.json       launcher settings
+  instances.json    instance list
+  accounts.json     local tokens (0600)
+  instances/        per-instance game directories (with mods/)
+  meta/             version manifest and cached metadata
+  versions/         version JSON, client jars, natives
+  libraries/        Maven-style library tree
+  assets/           asset indexes, objects and log configs
+  logs/
+```
+
+An instance has its own game directory, account, Java path, memory, window
+size, optional server, and loader selection. Changing the Minecraft or loader
+version marks the instance as not installed.
+
+## Minecraft versions and loaders
+
+The launcher reads the official Mojang version manifest and downloads the
+client jar, libraries, assets, logging config and natives. Existing files are
+verified by SHA1 and size.
+
+Supported loaders:
+
+| Loader | Installation |
+| --- | --- |
+| Vanilla | Mojang client only. |
+| Fabric | Fabric meta loader profile. |
+| Quilt | Quilt meta loader profile. |
+| Forge | Official Forge installer (`--installClient`). |
+| NeoForge | Official NeoForge installer (`--installClient`). |
+
+Forge and NeoForge installation requires a compatible Java runtime. Library
+coordinates are merged across `inheritsFrom`; a child entry replaces a parent
+entry with the same group/artifact/classifier, which avoids duplicate ASM and
+similar conflicts.
+
+`bmclapi` can be selected as the download mirror in Settings or with
+`config set mirror bmclapi`. All remote endpoints and mirror prefixes live in
+`internal/core/data.go` as constants; there is no separate endpoint file.
+
+## Mods
+
+Mods are installed into `<instance>/minecraft/mods` and are verified by SHA1
+when downloaded. The web console and `mods` commands use the instance version
+and loader to choose a compatible file:
+
+- **Modrinth** works without an API key.
+- **CurseForge** needs an API key from the CurseForge console. Set it in the
+  web Settings, in `config.json` as `mods.curseforge_api_key`, or with
+  `config set curseforge-key <key>`.
+
+Launching checks every expected file (version JSON, client jar, libraries,
+logging config, assets and natives). Missing files are downloaded before Java
+starts; existing files are checked by size to keep startup fast. A full
+`install` verifies SHA1 hashes as well. Required mod dependencies are not
+installed automatically.
+
+## Java and accounts
+
+Java is detected from the instance, the global setting, `JAVA_HOME`, `PATH`,
+common system package paths and SDKMAN/Gradle JDK directories. The launcher
+picks the lowest detected major version that satisfies the version metadata.
+New instances are installed immediately; launching always verifies the game
+files and downloads what is missing.
+
+Offline accounts use the standard `OfflinePlayer:<name>` v3 UUID. Microsoft
+accounts use the OAuth device-code flow:
+
+1. The launcher requests a device code.
+2. The browser page asks the user to approve it.
+3. Xbox Live, XSTS and Minecraft services exchange the token.
+4. The access token and refresh token are saved in `accounts.json`.
+
+Microsoft sign-in needs an Azure public client id. Set it in the web Settings,
+in `config.json` as `auth.microsoft_client_id`, with `config set client-id`, or
+with `AMCL_MICROSOFT_CLIENT_ID`.
+
+## Launching
+
+The launcher builds the classpath from the resolved library graph and the
+client jar, selects native libraries for the current OS/arch, evaluates Mojang
+argument rules and features, substitutes all launch placeholders, applies
+memory/window/server options, and starts Java in the instance directory.
+Process output is streamed to the CLI or the web console. Instances are tracked
+so a second launch is refused and `stop` can send an interrupt before killing
+the process.
+
+## Project layout
+
+```text
+main.go                  command dispatch
+internal/
+  core/                  manifests, versions, downloads, Java, auth, launch
+    data.go              remote endpoint constants and mirrors
+  app/                   instances, jobs, events, service layer
+  cli/                   REPL, commands, progress
+  web/                   HTTP API and embedded frontend
+  record/                CLI log lines
+```
+
+## Learning the code
+
+A Chinese walkthrough of the architecture, install/launch/mod pipelines, frontend
+structure and extension points is in
+[docs/LEARN.zh-CN.md](docs/LEARN.zh-CN.md).
+
+## License
+
+GNU General Public License v3. See [LICENSE](LICENSE).

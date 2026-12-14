@@ -1,0 +1,10 @@
+/amcl
+/build/
+/build/*
+*.exe
+*.test
+*.out
+.DS_Store
+
+mc_auth.json
+*.log
