@@ -6,10 +6,6 @@ import (
 	"acovia.net/amcl/internal/core"
 )
 
-func (s *Server) handleListInstances(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"instances": s.App.InstanceViews()})
-}
-
 func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 	var instance core.Instance
 	if err := decodeJSON(r, &instance); err != nil {
@@ -27,15 +23,6 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"instance": view})
-}
-
-func (s *Server) handleGetInstance(w http.ResponseWriter, r *http.Request) {
-	view, err := s.App.InstanceView(r.PathValue("name"))
-	if err != nil {
-		writeError(w, http.StatusNotFound, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"instance": view})
 }
 
 func (s *Server) handleUpdateInstance(w http.ResponseWriter, r *http.Request) {

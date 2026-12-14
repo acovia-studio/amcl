@@ -2,10 +2,6 @@ package web
 
 import "net/http"
 
-func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"accounts": s.App.AccountViews()})
-}
-
 func (s *Server) handleOfflineAccount(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`

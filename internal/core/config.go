@@ -1,7 +1,6 @@
 package core
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -135,21 +134,23 @@ func ResolveDataDir(flagValue string) (DataDirInfo, error) {
 		return DataDirInfo{}, err
 	}
 	info := DataDirInfo{Path: fallback, Default: fallback, Source: "default"}
-	if value := strings.TrimSpace(flagValue); value != "" {
+	apply := func(value, source string) (bool, error) {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return false, nil
+		}
 		path, err := expandHome(value)
 		if err != nil {
-			return info, err
+			return false, err
 		}
-		info.Path, info.Source = path, "flag"
-		return info, nil
+		info.Path, info.Source = path, source
+		return true, nil
 	}
-	if value := strings.TrimSpace(os.Getenv("AMCL_DATA_DIR")); value != "" {
-		path, err := expandHome(value)
-		if err != nil {
-			return info, err
-		}
-		info.Path, info.Source = path, "env"
-		return info, nil
+	if ok, err := apply(flagValue, "flag"); err != nil || ok {
+		return info, err
+	}
+	if ok, err := apply(os.Getenv("AMCL_DATA_DIR"), "env"); err != nil || ok {
+		return info, err
 	}
 	configPath, err := LauncherConfigPath()
 	if err != nil {
@@ -159,12 +160,8 @@ func ResolveDataDir(flagValue string) (DataDirInfo, error) {
 	if err := readJSON(configPath, &config, true); err != nil {
 		return info, nil
 	}
-	if value := strings.TrimSpace(config.DataDir); value != "" {
-		path, err := expandHome(value)
-		if err != nil {
-			return info, err
-		}
-		info.Path, info.Source = path, "config"
+	if _, err := apply(config.DataDir, "config"); err != nil {
+		return info, err
 	}
 	return info, nil
 }
@@ -206,18 +203,8 @@ func expandHome(value string) (string, error) {
 
 func loadConfig(path string) (Config, error) {
 	config := DefaultConfig()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return config, nil
-		}
+	if err := readJSON(path, &config, true); err != nil {
 		return config, fmt.Errorf("read config: %w", err)
-	}
-	if len(strings.TrimSpace(string(data))) == 0 {
-		return config, nil
-	}
-	if err := json.Unmarshal(data, &config); err != nil {
-		return config, fmt.Errorf("parse config %s: %w", path, err)
 	}
 	config.Normalize()
 	return config, nil
@@ -225,10 +212,5 @@ func loadConfig(path string) (Config, error) {
 
 func saveConfig(path string, config Config) error {
 	config.Normalize()
-	data, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	return writeFileAtomic(path, data, 0o600)
+	return saveJSON(path, config)
 }

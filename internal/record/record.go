@@ -9,11 +9,11 @@ import (
 )
 
 const (
-	Red = 31 + iota
-	Green
-	Yellow
-	Blue
-	Cyan
+	red = 31 + iota
+	green
+	yellow
+	blue
+	cyan
 )
 
 var (
@@ -31,7 +31,7 @@ func wrapColor(color int, value ...any) string {
 
 func wrapHeader(color int, prefix string) string {
 	if EnableTimestamp {
-		return wrapColor(Blue, time.Now().Format(time.DateTime)) + " " + wrapColor(color, prefix)
+		return wrapColor(blue, time.Now().Format(time.DateTime)) + " " + wrapColor(color, prefix)
 	}
 	return wrapColor(color, prefix)
 }
@@ -47,11 +47,11 @@ func newBuilder(value ...any) *strings.Builder {
 	return &builder
 }
 
-func Build(value ...any) string {
+func build(value ...any) string {
 	return newBuilder(value...).String()
 }
 
-func Buildln(value ...any) string {
+func buildln(value ...any) string {
 	p := newBuilder(value...)
 	p.WriteRune('\n')
 	return p.String()
@@ -79,15 +79,15 @@ func formatString(str string) string {
 }
 
 func wrapLogln(color int, prefix string, value ...any) string {
-	return fmt.Sprintf("[%v]: %v", wrapHeader(color, prefix), Buildln(value...))
+	return fmt.Sprintf("[%v]: %v", wrapHeader(color, prefix), buildln(value...))
 }
 
 func Print(value ...any) {
-	fmt.Fprint(os.Stdout, formatString(Build(value...)))
+	fmt.Fprint(os.Stdout, formatString(build(value...)))
 }
 
 func Println(value ...any) {
-	fmt.Fprint(os.Stdout, formatString(Buildln(value...)))
+	fmt.Fprint(os.Stdout, formatString(buildln(value...)))
 }
 
 func Printf(format string, value ...any) {
@@ -95,17 +95,17 @@ func Printf(format string, value ...any) {
 }
 
 func Info(value ...any) {
-	fmt.Fprint(os.Stdout, formatString(wrapLogln(Green, "INFO", value...)))
+	fmt.Fprint(os.Stdout, formatString(wrapLogln(green, "INFO", value...)))
 }
 
 func OK(value ...any) {
-	fmt.Fprint(os.Stdout, formatString(wrapLogln(Cyan, "OK", value...)))
+	fmt.Fprint(os.Stdout, formatString(wrapLogln(cyan, "OK", value...)))
 }
 
 func Warn(value ...any) {
-	fmt.Fprint(os.Stdout, formatString(wrapLogln(Yellow, "WARN", value...)))
+	fmt.Fprint(os.Stdout, formatString(wrapLogln(yellow, "WARN", value...)))
 }
 
 func Error(value ...any) {
-	fmt.Fprint(os.Stderr, formatString(wrapLogln(Red, "ERROR", value...)))
+	fmt.Fprint(os.Stderr, formatString(wrapLogln(red, "ERROR", value...)))
 }

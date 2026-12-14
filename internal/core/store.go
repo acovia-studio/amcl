@@ -1,7 +1,6 @@
 package core
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -348,12 +347,7 @@ func (s *Store) DeleteInstance(name string, deleteFiles bool) error {
 }
 
 func (s *Store) saveInstancesLocked() error {
-	data, err := json.MarshalIndent(instancesFile{Version: 2, Instances: s.instances}, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	return writeFileAtomic(filepath.Join(s.dataDir, "instances.json"), data, 0o600)
+	return saveJSON(filepath.Join(s.dataDir, "instances.json"), instancesFile{Version: 2, Instances: s.instances})
 }
 
 // migrateInstance moves instances created by older builds from the random id
@@ -504,10 +498,5 @@ func (s *Store) SetDefaultAccount(id string) error {
 }
 
 func (s *Store) saveAccountsLocked() error {
-	data, err := json.MarshalIndent(accountsFile{Version: 1, Default: s.defaultAccount, Items: s.accounts}, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	return writeFileAtomic(filepath.Join(s.dataDir, "accounts.json"), data, 0o600)
+	return saveJSON(filepath.Join(s.dataDir, "accounts.json"), accountsFile{Version: 1, Default: s.defaultAccount, Items: s.accounts})
 }

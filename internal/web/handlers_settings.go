@@ -15,10 +15,6 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.App.State())
 }
 
-func (s *Server) handleJava(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"javas": s.App.Javas()})
-}
-
 func (s *Server) writeSettings(w http.ResponseWriter) {
 	info := s.App.DataDirInfo()
 	writeJSON(w, http.StatusOK, map[string]any{

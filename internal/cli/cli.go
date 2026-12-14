@@ -61,7 +61,6 @@ func (c *CLI) Run(ctx context.Context) error {
 		} else {
 			record.Print("amcl > ")
 			line, err = c.reader.ReadString('\n')
-			line = strings.TrimSpace(line)
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {

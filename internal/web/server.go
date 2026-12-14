@@ -66,14 +66,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/instances/{name}/mods/update", s.handleUpdateMods)
 	mux.HandleFunc("PATCH /api/instances/{name}/mods/{filename}", s.handleUpdateMod)
 	mux.HandleFunc("DELETE /api/instances/{name}/mods/{filename}", s.handleDeleteMod)
-	mux.HandleFunc("GET /api/java", s.handleJava)
 	mux.HandleFunc("GET /api/settings", s.handleGetSettings)
 	mux.HandleFunc("PUT /api/settings", s.handlePutSettings)
 	mux.HandleFunc("PUT /api/data-dir", s.handleSetDataDir)
 
-	mux.HandleFunc("GET /api/instances", s.handleListInstances)
 	mux.HandleFunc("POST /api/instances", s.handleCreateInstance)
-	mux.HandleFunc("GET /api/instances/{name}", s.handleGetInstance)
 	mux.HandleFunc("PUT /api/instances/{name}", s.handleUpdateInstance)
 	mux.HandleFunc("DELETE /api/instances/{name}", s.handleDeleteInstance)
 	mux.HandleFunc("POST /api/instances/{name}/install", s.handleInstall)
@@ -81,7 +78,6 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/instances/{name}/stop", s.handleStop)
 	mux.HandleFunc("POST /api/instances/{name}/open", s.handleOpenInstance)
 
-	mux.HandleFunc("GET /api/accounts", s.handleAccounts)
 	mux.HandleFunc("POST /api/accounts/offline", s.handleOfflineAccount)
 	mux.HandleFunc("POST /api/accounts/microsoft", s.handleMicrosoftLogin)
 	mux.HandleFunc("DELETE /api/accounts/{id}", s.handleDeleteAccount)
