@@ -49,12 +49,7 @@
 				<a class="brand" href="#/" aria-label="Acovia MC Launcher" data-i18n-aria-label="ui.acovia_mc_launcher">
 					<img class="brand-logo" src="/assets/acovia-hexagon.svg" alt="">
 					<span class="brand-name">Acovia MC</span>
-					<span class="brand-tag">Launcher</span>
 				</a>
-				<nav class="nav" aria-label="Main" data-i18n-aria-label="ui.main_navigation">
-					<a class="nav-link" href="#/" data-nav="overview" data-i18n="ui.overview">Overview</a>
-					<a class="nav-link" href="#/tasks" data-nav="tasks" data-i18n="ui.tasks">Tasks</a>
-				</nav>
 				<div class="topbar-actions">
 					<span class="live-pill" id="live-pill" title="Event stream" data-i18n-title="ui.event_stream">
 						<span class="live-dot"></span><span id="live-text" data-i18n="ui.connecting">Connecting</span>
@@ -79,13 +74,14 @@
 		<div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
 
 		<div class="shell">
-			<aside class="sidebar" id="sidebar">
+			<aside class="sidebar">
 				<div class="sidebar-inner">
 					<div id="sidebar-default">
 					<nav aria-label="Sidebar" data-i18n-aria-label="ui.sidebar_navigation">
 						<p class="sidebar-heading" data-i18n="ui.workspace">Workspace</p>
 						<ul class="sidebar-list">
 							<li><a class="sidebar-link" href="#/" data-nav="overview"><span data-i18n="ui.overview">Overview</span></a></li>
+							<li><a class="sidebar-link" href="#/tasks" data-nav="tasks"><span data-i18n="ui.tasks">Tasks</span></a></li>
 							<li><a class="sidebar-link" href="#/instances" data-nav="instances"><span data-i18n="ui.instances">Instances</span></a></li>
 							<li><a class="sidebar-link" href="#/versions" data-nav="versions"><span data-i18n="ui.versions">Versions</span></a></li>
 							<li><a class="sidebar-link" href="#/accounts" data-nav="accounts"><span data-i18n="ui.accounts">Accounts</span></a></li>
@@ -126,7 +122,7 @@
 	<div class="modal-backdrop" id="modal-backdrop" hidden>
 		<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
 			<div class="modal-head">
-				<h2 id="modal-title" data-i18n="ui.dialog">Dialog</h2>
+				<h2 id="modal-title">Dialog</h2>
 				<button class="icon-btn" type="button" data-action="close-modal" aria-label="Close" data-i18n-aria-label="ui.close">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 						<path d="m6 6 12 12M18 6 6 18" />
@@ -142,7 +138,7 @@
 	<div class="modal-backdrop picker-backdrop" id="picker-backdrop" hidden>
 		<div class="modal picker-modal" role="dialog" aria-modal="true" aria-labelledby="picker-title">
 			<div class="modal-head">
-				<h2 id="picker-title" data-i18n="ui.select_version">Select version</h2>
+				<h2 id="picker-title">Select version</h2>
 				<button class="icon-btn" type="button" data-action="close-picker" aria-label="Close" data-i18n-aria-label="ui.close">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 						<path d="m6 6 12 12M18 6 6 18" />
@@ -150,12 +146,12 @@
 				</button>
 			</div>
 			<div class="picker-search" id="picker-search-wrap">
-				<input id="picker-search" type="search" placeholder="Search" data-i18n-placeholder="ui.search" autocomplete="off">
+				<input id="picker-search" type="search" placeholder="Search" autocomplete="off">
 			</div>
 			<div class="picker-list" id="picker-list" role="listbox"></div>
-			<p class="picker-empty" id="picker-empty" hidden data-i18n="ui.no_results">No results</p>
+			<p class="picker-empty" id="picker-empty" hidden>No results</p>
 			<div class="picker-custom" id="picker-custom" hidden>
-				<input id="picker-custom-input" type="text" placeholder="Custom value" data-i18n-placeholder="ui.custom_value" autocomplete="off">
+				<input id="picker-custom-input" type="text" placeholder="Custom value" autocomplete="off">
 				<button class="btn btn-primary" type="button" data-picker-custom data-i18n="ui.use">Use</button>
 			</div>
 		</div>

@@ -109,7 +109,7 @@ func OpenStore(dataDir string) (*Store, error) {
 		}
 	}
 
-	for _, dir := range []string{"instances", "meta", "libraries", "assets", "versions", "logs"} {
+	for _, dir := range []string{"instances", "meta", "libraries", "assets", "versions"} {
 		if err := os.MkdirAll(filepath.Join(absolute, dir), 0o755); err != nil {
 			return nil, err
 		}
@@ -155,14 +155,22 @@ func (s *Store) Instance(key string) (Instance, error) {
 	return s.instanceLocked(key)
 }
 
-func (s *Store) instanceLocked(key string) (Instance, error) {
-	key = strings.TrimSpace(key)
-	for _, instance := range s.instances {
-		if strings.EqualFold(instance.Name, key) {
-			return instance, nil
+func (s *Store) instanceIndexLocked(name string) int {
+	name = strings.TrimSpace(name)
+	for index, instance := range s.instances {
+		if strings.EqualFold(instance.Name, name) {
+			return index
 		}
 	}
-	return Instance{}, fmt.Errorf("instance not found: %s", key)
+	return -1
+}
+
+func (s *Store) instanceLocked(key string) (Instance, error) {
+	index := s.instanceIndexLocked(key)
+	if index < 0 {
+		return Instance{}, fmt.Errorf("instance not found: %s", strings.TrimSpace(key))
+	}
+	return s.instances[index], nil
 }
 
 func (s *Store) CreateInstance(instance Instance) (Instance, error) {
@@ -174,10 +182,8 @@ func (s *Store) CreateInstance(instance Instance) (Instance, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, existing := range s.instances {
-		if strings.EqualFold(existing.Name, instance.Name) {
-			return Instance{}, fmt.Errorf("instance name already exists: %s", instance.Name)
-		}
+	if s.instanceIndexLocked(instance.Name) >= 0 {
+		return Instance{}, fmt.Errorf("instance name already exists: %s", instance.Name)
 	}
 	now := time.Now()
 	instance.CreatedAt = now
@@ -205,18 +211,12 @@ func (s *Store) UpdateInstance(previousName string, instance Instance) (Instance
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	index := -1
-	for i, existing := range s.instances {
-		if strings.EqualFold(existing.Name, previousName) {
-			index = i
-			continue
-		}
-		if strings.EqualFold(existing.Name, instance.Name) {
-			return Instance{}, fmt.Errorf("instance name already exists: %s", instance.Name)
-		}
-	}
+	index := s.instanceIndexLocked(previousName)
 	if index < 0 {
 		return Instance{}, fmt.Errorf("instance not found: %s", previousName)
+	}
+	if duplicate := s.instanceIndexLocked(instance.Name); duplicate >= 0 && duplicate != index {
+		return Instance{}, fmt.Errorf("instance name already exists: %s", instance.Name)
 	}
 	old := s.instances[index]
 	instance.CreatedAt = old.CreatedAt
@@ -302,8 +302,8 @@ func remapInstancePath(path, oldRoot, newRoot string) string {
 	return path
 }
 
-func (s *Store) MarkInstalled(id string, versionID string) error {
-	return s.mutateInstance(id, func(instance *Instance) {
+func (s *Store) MarkInstalled(name string, versionID string) error {
+	return s.mutateInstance(name, func(instance *Instance) {
 		now := time.Now()
 		instance.Installed = true
 		instance.InstalledAt = &now
@@ -315,31 +315,22 @@ func (s *Store) MarkInstalled(id string, versionID string) error {
 func (s *Store) mutateInstance(name string, mutate func(*Instance)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for index := range s.instances {
-		if !strings.EqualFold(s.instances[index].Name, name) {
-			continue
-		}
-		mutate(&s.instances[index])
-		return s.saveInstancesLocked()
+	index := s.instanceIndexLocked(name)
+	if index < 0 {
+		return fmt.Errorf("instance not found: %s", name)
 	}
-	return fmt.Errorf("instance not found: %s", name)
+	mutate(&s.instances[index])
+	return s.saveInstancesLocked()
 }
 
 func (s *Store) DeleteInstance(name string, deleteFiles bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	index := -1
-	var instance Instance
-	for i, existing := range s.instances {
-		if strings.EqualFold(existing.Name, name) {
-			index = i
-			instance = existing
-			break
-		}
-	}
+	index := s.instanceIndexLocked(name)
 	if index < 0 {
 		return fmt.Errorf("instance not found: %s", name)
 	}
+	instance := s.instances[index]
 	s.instances = append(s.instances[:index], s.instances[index+1:]...)
 	if err := s.saveInstancesLocked(); err != nil {
 		return err

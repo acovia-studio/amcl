@@ -24,11 +24,8 @@ func (a *App) accountView(account core.Account) AccountView {
 	return newAccountView(account, a.Store.DefaultAccountID())
 }
 
-func (a *App) StartMicrosoftLogin(clientID string) (*Job, error) {
-	clientID = a.Client.MicrosoftClientID(clientID)
-	if clientID == "" {
-		return nil, fmt.Errorf("Microsoft client ID is not configured. Add an Azure public client ID in Settings.")
-	}
+func (a *App) StartMicrosoftLogin() *Job {
+	clientID := core.MicrosoftClientID()
 	return a.Jobs.Start("login", "Microsoft", "", func(ctx context.Context, job *Job) (any, error) {
 		job.Update("device-code", "Requesting a device code from Microsoft")
 		code, err := a.Client.BeginMicrosoftLogin(ctx, clientID)
@@ -49,15 +46,11 @@ func (a *App) StartMicrosoftLogin(clientID string) (*Job, error) {
 		}
 		job.Log(fmt.Sprintf("Signed in as Microsoft account %s", saved.Name))
 		return a.accountView(saved), nil
-	}), nil
+	})
 }
 
 func (a *App) RefreshMicrosoft(ctx context.Context, account core.Account) (core.Account, error) {
-	clientID := a.Client.MicrosoftClientID("")
-	if clientID == "" {
-		return account, fmt.Errorf("Microsoft client ID is not configured; cannot refresh the sign-in")
-	}
-	fresh, err := a.Client.RefreshMicrosoftAccount(ctx, account, clientID)
+	fresh, err := a.Client.RefreshMicrosoftAccount(ctx, account)
 	if err != nil {
 		return account, err
 	}

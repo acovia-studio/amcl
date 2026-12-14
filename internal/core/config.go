@@ -21,8 +21,6 @@ type Config struct {
 	JavaPath string         `json:"java_path,omitempty"`
 	Download DownloadConfig `json:"download"`
 	Web      WebConfig      `json:"web"`
-	Auth     AuthConfig     `json:"auth"`
-	Mods     ModConfig      `json:"mods"`
 }
 
 type DownloadConfig struct {
@@ -35,16 +33,6 @@ type WebConfig struct {
 	Address string `json:"address"`
 	Port    int    `json:"port"`
 	Open    bool   `json:"open"`
-}
-
-type AuthConfig struct {
-	// ClientID is the Azure application (public client) used for the
-	// Microsoft device-code flow. It is intentionally not bundled.
-	ClientID string `json:"microsoft_client_id,omitempty"`
-}
-
-type ModConfig struct {
-	CurseForgeAPIKey string `json:"curseforge_api_key,omitempty"`
 }
 
 func DefaultConfig() Config {

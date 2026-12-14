@@ -21,6 +21,7 @@ type Account struct {
 	RefreshToken string    `json:"refresh_token,omitempty"`
 	ExpiresAt    time.Time `json:"expires_at,omitempty"`
 	XUID         string    `json:"xuid,omitempty"`
+	ClientID     string    `json:"client_id,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 

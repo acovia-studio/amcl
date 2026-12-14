@@ -191,7 +191,10 @@ func (j *Job) publishLog(line string) {
 	if line == "" || j.hub == nil {
 		return
 	}
-	j.hub.Publish(Event{Type: "log", Job: &JobSnapshot{ID: j.ID, InstanceName: j.InstanceName}, Line: line})
+	j.mu.RLock()
+	snapshot := &JobSnapshot{ID: j.ID, InstanceName: j.InstanceName}
+	j.mu.RUnlock()
+	j.hub.Publish(Event{Type: "log", Job: snapshot, Line: line})
 }
 
 func (j *Job) Log(line string) {
@@ -298,9 +301,16 @@ func (js *Jobs) Start(kind, target, instanceName string, run func(ctx context.Co
 
 func (js *Jobs) ActiveFor(instanceName string) bool {
 	js.mu.RLock()
-	defer js.mu.RUnlock()
+	jobs := make([]*Job, 0, len(js.jobs))
 	for _, job := range js.jobs {
-		if job.InstanceName == instanceName && (job.Status == "running" || job.Status == "queued") {
+		jobs = append(jobs, job)
+	}
+	js.mu.RUnlock()
+	for _, job := range jobs {
+		job.mu.RLock()
+		active := job.InstanceName == instanceName && (job.Status == "running" || job.Status == "queued")
+		job.mu.RUnlock()
+		if active {
 			return true
 		}
 	}
@@ -318,6 +328,9 @@ func (js *Jobs) RenameInstance(previousName, instanceName string) {
 		job.mu.Lock()
 		if job.InstanceName == previousName {
 			job.InstanceName = instanceName
+		}
+		if job.Target == previousName {
+			job.Target = instanceName
 		}
 		job.mu.Unlock()
 	}

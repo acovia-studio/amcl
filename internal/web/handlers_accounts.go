@@ -23,20 +23,7 @@ func (s *Server) handleOfflineAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMicrosoftLogin(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ClientID string `json:"client_id"`
-	}
-	if r.ContentLength > 0 {
-		if err := decodeJSON(r, &body); err != nil {
-			writeError(w, http.StatusBadRequest, err)
-			return
-		}
-	}
-	job, err := s.App.StartMicrosoftLogin(body.ClientID)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
+	job := s.App.StartMicrosoftLogin()
 	writeJSON(w, http.StatusAccepted, map[string]any{"job": job.Snapshot(false)})
 }
 

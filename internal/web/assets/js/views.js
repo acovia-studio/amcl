@@ -1,4 +1,4 @@
-import { $, $$, countLabel, defaultLabel, errorLabel, pageLabel, selectLabel, DEFAULTS, ICONS, accountById, api, attr, consoleHTML, detailCell, escapeHTML, notFound, fetchLoaderVersions, filterItems, formatDate, formatTime, hydrateConsole, i18n, initial, instanceByName, isInstalled, isRunning, jobLabel, latestJobFor, linkedSentence, loadVersions, loaderLabel, loaderName, loaderTypeLabel, memoryShort, mirrorLabel, pickerField, progressHTML, progressText, renderTransfers, runningBadge, setPickerValue, sortedJobs, state, statusBadge, i18conv } from "./core.js";
+import { $, $$, countLabel, defaultLabel, errorLabel, DEFAULTS, ICONS, accountById, api, attr, consoleHTML, detailCell, escapeHTML, notFound, fetchLoaderVersions, filterItems, formatDate, formatTime, hydrateConsole, i18n, initial, instanceByName, isInstalled, isRunning, jobLabel, latestJobFor, loadVersions, loaderLabel, loaderName, loaderTypeLabel, memoryShort, mirrorLabel, pickerField, progressHTML, progressText, renderTransfers, runningBadge, setPickerValue, sortedJobs, state, statusBadge, i18conv } from "./core.js";
 import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 
 	function jobTable(jobs) {
@@ -96,13 +96,10 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 
 	function setNav() {
 		var name = state.active.name;
-		var topActive = {
+		var active = {
 			overview: "overview",
 			tasks: "tasks",
-			job: "tasks"
-		}[name] || "";
-		var sideActive = {
-			overview: "overview",
+			job: "tasks",
 			instances: "instances",
 			instance: "instances",
 			edit: "instances",
@@ -112,7 +109,6 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 			settings: "settings"
 		}[name] || "";
 		$$("[data-nav]").forEach(function (link) {
-			var active = link.classList.contains("nav-link") ? topActive : sideActive;
 			link.classList.toggle("active", link.dataset.nav === active);
 		});
 		document.title = i18conv(pageTitle(name)) + " · " + i18conv("ui.acovia_mc_launcher");
@@ -215,10 +211,10 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 			container.innerHTML = '<li><span class="sidebar-muted">' + i18conv("ui.no_instances_yet") + '</span></li>';
 			return;
 		}
-		var activeID = state.active.name === "instance" ? state.active.key : "";
+		var activeName = state.active.name === "instance" ? state.active.key : "";
 		container.innerHTML = (state.data.instances.map(function (instance) {
-			var active = instance.name === activeID ? " active" : "";
-			return '<li><a class="sidebar-link' + active + '" data-instance-id="' + attr(instance.name) + '" href="#/instances/' + encodeURIComponent(instance.name) + '">' +
+			var active = instance.name === activeName ? " active" : "";
+			return '<li><a class="sidebar-link' + active + '" data-instance-name="' + attr(instance.name) + '" href="#/instances/' + encodeURIComponent(instance.name) + '">' +
 				'<span class="instance-dot' + (isRunning(instance) ? " running" : "") + '"></span>' +
 				"<span>" + escapeHTML(instance.name) + "</span>" +
 				"</a></li>";
@@ -240,9 +236,9 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 	}
 
 	function updateSidebarActive() {
-		var activeID = state.active.name === "instance" ? state.active.key : "";
+		var activeName = state.active.name === "instance" ? state.active.key : "";
 		$$("#sidebar-instances .sidebar-link").forEach(function (link) {
-			link.classList.toggle("active", link.dataset.instanceId === activeID);
+			link.classList.toggle("active", link.dataset.instanceName === activeName);
 		});
 	}
 
@@ -384,10 +380,10 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 						'<div class="instance-icon">' + escapeHTML(initial(instance.name)) + "</div>" +
 						'<div class="instance-row-info">' +
 							"<h3><a href=\"#/instances/" + encodeURIComponent(instance.name) + "\">" + escapeHTML(instance.name) + "</a></h3>" +
-							"<p>" + escapeHTML(instance.version) + " · " + escapeHTML(loaderLabel(instance)) + " · " + escapeHTML(memoryShort(instance)) + "</p>" +
+							"<p>" + escapeHTML(instance.version) + " · " + escapeHTML(loaderLabel(instance)) + " · " + escapeHTML(memoryShort(instance)) + " " + runningBadge(instance) + "</p>" +
 						"</div>" +
 					"</div>" +
-					'<div class="instance-row-actions">' + runningBadge(instance) + runButton(instance, true) + consoleLink(instance, true) +
+					'<div class="instance-row-actions">' + runButton(instance, true) + consoleLink(instance, true) +
 						'<button class="btn btn-sm" type="button" data-action="edit-instance" data-id="' + attr(instance.name) + '">' + ICONS.edit + i18conv("ui.edit") + "</button>" +
 						'<button class="btn btn-ghost btn-sm" type="button" data-action="delete-instance" data-id="' + attr(instance.name) + '">' + ICONS.trash + i18conv("ui.delete") + "</button>" +
 					"</div>" +
@@ -403,8 +399,8 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 			"</header>" + body;
 	}
 
-	function viewInstance(id) {
-		var instance = instanceByName(id);
+	function viewInstance(name) {
+		var instance = instanceByName(name);
 		if (!instance) {
 			return notFound(i18conv("ui.instance_not_found"), i18conv("ui.this_instance_does_not_exist_or_has_been_deleted"), "#/instances", i18conv("ui.back_to_instances"));
 		}
@@ -416,7 +412,6 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 		var account = accountById(instance.account_id);
 		var accountLabel = account ? account.name : (state.data.default_account ? i18conv("ui.default_account") : i18conv("ui.not_set"));
 		var javaLabel = instance.java_path || i18conv("ui.auto_detect");
-		var jobID = job ? job.id : "";
 
 		return '' +
 			'<p class="breadcrumb"><a href="#/instances">' + i18conv("ui.instances") + '</a><span>/</span><span>' + escapeHTML(instance.name) + "</span></p>" +
@@ -511,25 +506,20 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 					'<div class="account-avatar">' + escapeHTML(initial(account.name)) + "</div>" +
 					'<div class="account-info"><h3>' + escapeHTML(account.name) +
 						(account.default ? ' <span class="badge badge-accent">' + i18conv("ui.default_badge") + '</span>' : "") + " " + status + "</h3>" +
-						"<p>" + escapeHTML(i18conv("ui." + account.type)) + " · " + escapeHTML(account.uuid) + "</p></div>" +
+						'<p title="' + attr(account.uuid) + '">' + escapeHTML(i18conv("ui." + account.type)) + " · " + escapeHTML(account.uuid || "—") + "</p></div>" +
 					'<div class="account-actions">' + actions + "</div>" +
 				"</div>";
 			}).join("") + "</div>";
 		} else {
 			body = '<div class="empty"><h2>' + i18conv("ui.no_accounts_yet") + '</h2><p>' + i18conv("ui.offline_accounts_work_immediately_microsoft_accounts_use_the_device_code_flow_and_can_join_online_mode_servers") + '</p><div class="btn-line"><button class="btn btn-primary" type="button" data-action="add-offline">' + i18conv("ui.add_offline_account") + '</button><button class="btn" type="button" data-action="microsoft-login">' + i18conv("ui.sign_in_with_microsoft") + '</button></div></div>';
 		}
-		var clientID = state.data.config.auth && state.data.config.auth.microsoft_client_id;
 		return '' +
 			'<header class="page-head">' +
 				"<div><p class=\"eyebrow\">" + i18conv("ui.identity") + "</p><h1>" + i18conv("ui.accounts") + "</h1><p class=\"lead\">" + i18conv("ui.the_selected_account_supplies_the_player_name_uuid_and_access_token_when_the_game_starts") + "</p></div>" +
 				'<div class="head-actions"><button class="btn" type="button" data-action="add-offline">' + ICONS.plus + i18conv("ui.offline_account") + "</button>" +
 				'<button class="btn btn-primary" type="button" data-action="microsoft-login">' + ICONS.external + i18conv("ui.microsoft_sign_in") + "</button></div>" +
 			"</header>" +
-			body +
-			'<div class="panel mt-16"><div class="panel-head"><h2>' + i18conv("ui.microsoft_client_id") + '</h2></div>' +
-				'<p class="muted" style="margin:0;font-size:13px">' +
-				(clientID ? i18conv("ui.configured_device_code_sign_in_is_ready") : linkedSentence(i18conv("ui.not_configured_add_an_azure_public_client_id_in_settings_before_signing_in_with_microsoft"), i18conv("ui.settings"), "#/settings")) +
-				"</p></div>";
+			body;
 	}
 
 	function viewSettings() {
@@ -551,8 +541,6 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 					'<div class="field"><label for="field-mirror-button">' + i18conv("ui.download_source") + '</label>' + pickerField("mirror", config.download.mirror, mirrorLabel(config.download.mirror), false) + '<small>' + i18conv("ui.mirror_for_the_version_manifest_libraries_and_assets") + '</small></div>' +
 					'<div class="field"><label for="settings-concurrency">' + i18conv("ui.download_concurrency") + '</label><input id="settings-concurrency" name="concurrency" type="number" min="1" max="128" value="' + attr(config.download.concurrency) + '"></div>' +
 					'<div class="field"><label for="settings-retries">' + i18conv("ui.download_retries") + '</label><input id="settings-retries" name="retries" type="number" min="0" max="20" value="' + attr(config.download.retries) + '"></div>' +
-					'<div class="field"><label for="settings-client-id">' + i18conv("ui.microsoft_client_id") + '</label><input id="settings-client-id" name="microsoft_client_id" value="' + attr((config.auth && config.auth.microsoft_client_id) || "") + '" placeholder="' + i18conv("ui.azure_public_client_id") + '"><small>' + i18conv("ui.required_for_microsoft_device_code_sign_in") + '</small></div>' +
-					'<div class="field"><label for="settings-curseforge-key">' + i18conv("ui.curseforge_api_key") + '</label><input id="settings-curseforge-key" name="curseforge_api_key" value="' + attr((config.mods && config.mods.curseforge_api_key) || "") + '" placeholder="' + i18conv("ui.curseforge_api_key") + '"><small>' + i18conv("ui.required_for_curseforge_mod_search") + '</small></div>' +
 					'<div class="field"><label for="settings-web-address">' + i18conv("ui.web_address") + '</label><input id="settings-web-address" name="web_address" value="' + attr(config.web.address) + '"><small>' + i18conv("ui.restart_amcl_web_to_apply") + '</small></div>' +
 					'<div class="field"><label for="settings-web-port">' + i18conv("ui.web_port") + '</label><input id="settings-web-port" name="web_port" type="number" min="1" max="65535" value="' + attr(config.web.port) + '"><small>' + i18conv("ui.restart_amcl_web_to_apply") + '</small></div>' +
 					'<div class="field span-2"><label>' + i18conv("ui.data_directory") + '</label><div class="row data-dir-row"><input value="' + attr(state.data.data_dir) + '" readonly><button class="btn btn-sm" type="button" data-action="edit-data-dir">' + escapeHTML(i18conv("ui.change")) + '</button></div><small>' + escapeHTML(defaultLabel(state.data.default_data_dir)) + "</small></div>" +
@@ -592,8 +580,8 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 		});
 	}
 
-	function viewEdit(id) {
-		var instance = instanceByName(id);
+	function viewEdit(name) {
+		var instance = instanceByName(name);
 		if (!instance) {
 			return notFound(i18conv("ui.instance_not_found"), i18conv("ui.this_instance_does_not_exist_or_has_been_deleted"), "#/instances", i18conv("ui.back_to_instances"));
 		}
@@ -604,24 +592,24 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 			'<p class="breadcrumb"><a href="#/instances">' + i18conv("ui.instances") + '</a><span>/</span><a href="#/instances/' + encodeURIComponent(instance.name) + '">' + escapeHTML(instance.name) + "</a><span>/</span><span>" + i18conv("ui.general") + "</span></p>" +
 			'<header class="page-head"><div><p class="eyebrow">' + i18conv("ui.instance_settings") + '</p><h1>' + i18conv("ui.general") + '</h1><p class="lead">' + escapeHTML(instance.name) + "</p></div>" +
 				'<div class="head-actions"><a class="btn" href="#/instances/' + encodeURIComponent(instance.name) + '">' + i18conv("ui.cancel") + '</a><button class="btn btn-primary" type="submit">' + i18conv("ui.save_changes") + '</button></div></header>' +
-			'<section class="panel" id="edit-general"><div class="panel-head"><h2>' + i18conv("ui.general") + '</h2></div><div class="form-grid">' +
+			'<section class="panel"><div class="panel-head"><h2>' + i18conv("ui.general") + '</h2></div><div class="form-grid">' +
 				'<div class="field span-2"><label for="field-name">' + i18conv("ui.name") + '</label><input id="field-name" name="name" required maxlength="64" value="' + attr(instance.name) + '"></div>' +
 				'<div class="field"><label for="field-version-button">' + i18conv("ui.minecraft_version") + '</label>' + pickerField("version", instance.version, instance.version, false) + "</div>" +
 				'<div class="field"><label for="field-loader-button">' + i18conv("ui.loader") + '</label>' + pickerField("loader", instance.loader, loaderTypeLabel(instance.loader), false) + "</div>" +
 				'<div class="field"><label for="field-loader_version-button">' + i18conv("ui.loader_version") + '</label>' + pickerField("loader_version", instance.loader_version || "", instance.loader_version || i18conv("ui.bundled_with_vanilla"), instance.loader === "vanilla") + '<small id="loader-hint"></small></div>' +
 			"</div></section>" +
-			'<section class="panel" id="edit-runtime"><div class="panel-head"><h2>' + i18conv("ui.runtime") + '</h2></div><div class="form-grid">' +
+			'<section class="panel"><div class="panel-head"><h2>' + i18conv("ui.runtime") + '</h2></div><div class="form-grid">' +
 				'<div class="field"><label for="field-memory">' + i18conv("ui.maximum_memory_mib") + '</label><input id="field-memory" name="memory_mb" type="number" min="0" max="65536" value="' + attr(instance.memory_mb || 0) + '"><small>' + i18conv("ui.memory_auto_max") + '</small></div>' +
 				'<div class="field"><label for="field-min-memory">' + i18conv("ui.initial_memory_mib") + '</label><input id="field-min-memory" name="min_memory_mb" type="number" min="0" max="65536" value="' + attr(instance.min_memory_mb || 0) + '"><small>' + i18conv("ui.memory_auto_min") + '</small></div>' +
 				'<div class="field span-2"><label for="field-java_path-button">' + i18conv("ui.java") + '</label>' + pickerField("java_path", javaValue, javaValue || i18conv("ui.auto_detect_2"), false) + "</div>" +
 			"</div></section>" +
-			'<section class="panel" id="edit-window"><div class="panel-head"><h2>' + i18conv("ui.window") + '</h2></div><div class="form-grid">' +
+			'<section class="panel"><div class="panel-head"><h2>' + i18conv("ui.window") + '</h2></div><div class="form-grid">' +
 				'<div class="field"><label for="field-width">' + i18conv("ui.window_width") + '</label><input id="field-width" name="width" type="number" min="0" max="16384" value="' + attr(instance.width || DEFAULTS.width) + '"></div>' +
 				'<div class="field"><label for="field-height">' + i18conv("ui.window_height") + '</label><input id="field-height" name="height" type="number" min="0" max="16384" value="' + attr(instance.height || DEFAULTS.height) + '"></div>' +
 				'<div class="field span-2"><label class="check"><input id="field-fullscreen" name="fullscreen" type="checkbox"' + (instance.fullscreen ? " checked" : "") + '><span>' + i18conv("ui.start_fullscreen") + '</span></label></div>' +
 			"</div></section>" +
-			'<section class="panel" id="edit-server"><div class="panel-head"><h2>' + i18conv("ui.server") + '</h2></div><div class="field"><label for="field-server">' + i18conv("ui.server") + '</label><input id="field-server" name="server" value="' + attr(instance.server) + '" placeholder="mc.example.net or mc.example.net:25565"><small>' + i18conv("ui.optional_the_client_joins_this_address_after_start") + '</small></div></section>' +
-			'<section class="panel" id="edit-account"><div class="panel-head"><h2>' + i18conv("ui.account") + '</h2></div><div class="field"><label for="field-account_id-button">' + i18conv("ui.account") + '</label>' + pickerField("account_id", instance.account_id || "", accountLabel, false) + "</div></section>" +
+			'<section class="panel"><div class="panel-head"><h2>' + i18conv("ui.server") + '</h2></div><div class="field"><label for="field-server">' + i18conv("ui.server") + '</label><input id="field-server" name="server" value="' + attr(instance.server) + '" placeholder="mc.example.net or mc.example.net:25565"><small>' + i18conv("ui.optional_the_client_joins_this_address_after_start") + '</small></div></section>' +
+			'<section class="panel"><div class="panel-head"><h2>' + i18conv("ui.account") + '</h2></div><div class="field"><label for="field-account_id-button">' + i18conv("ui.account") + '</label>' + pickerField("account_id", instance.account_id || "", accountLabel, false) + "</div></section>" +
 			'<p class="form-error" hidden></p>' +
 			'<div class="form-actions"><a class="btn" href="#/instances/' + encodeURIComponent(instance.name) + '">' + i18conv("ui.cancel") + '</a><button class="btn btn-primary" type="submit">' + i18conv("ui.save_changes") + '</button></div>' +
 		"</form>";
@@ -740,4 +728,4 @@ import { loadInstalledMods, loadModUpdates, viewInstanceMods } from "./mods.js";
 		});
 	}
 
-export { accountsNote, afterRender, applySidebarMode, consoleLink, editSidebarHTML, emptyInstances, filterVersions, instanceCard, javaRowHTML, jobTable, navigate, pageTitle, parseRoute, populateLoaderOptions, refreshState, render, renderSidebar, route, routeKey, runButton, setNav, statCard, toggleSidebar, updateJavaRows, updateLangButton, updateSidebarActive, versionRowsHTML, versionTypeBadge, viewAccounts, viewEdit, viewInstance, viewInstances, viewJob, viewOverview, viewSettings, viewTasks, viewVersions };
+export { filterVersions, navigate, populateLoaderOptions, refreshState, render, renderSidebar, route, setNav, toggleSidebar, updateJavaRows, updateLangButton };

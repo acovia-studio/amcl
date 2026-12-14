@@ -1,10 +1,10 @@
-import { $, $$, countLabel, defaultLabel, errorLabel, pageLabel, selectLabel, ICONS, PICKER_CHEVRON, api, attr, closeModal, escapeHTML, formatBytes, formatCount, instanceByName, loaderLabel, notFound, openModal, providerLabel, renderTransfers, setFormBusy, showFormError, state, i18conv, toast } from "./core.js";
+import { $, $$, countLabel, pageLabel, selectLabel, ICONS, PICKER_CHEVRON, api, attr, closeModal, escapeHTML, formatBytes, formatCount, instanceByName, loaderLabel, notFound, openModal, providerLabel, renderTransfers, setFormBusy, showFormError, state, i18conv, toast } from "./core.js";
 
 	function modSearchHTML(instance) {
 		var provider = state.modProvider;
 		return '<div data-mods="' + attr(instance.name) + '">' +
 			'<div class="mod-search">' +
-				'<button class="picker-field mod-provider-button" type="button" data-action="pick-mod-provider" data-id="' + attr(instance.name) + '">' +
+				'<button class="picker-field mod-provider-button" type="button" data-action="pick-mod-provider">' +
 					'<span class="picker-value">' + escapeHTML(providerLabel(provider)) + "</span>" + PICKER_CHEVRON +
 				"</button>" +
 				'<input id="mod-search" type="search" placeholder="' + i18conv("ui.search_mods") + '" value="' + attr(state.modInstance === instance.name ? state.modQuery : "") + '">' +
@@ -77,7 +77,7 @@ import { $, $$, countLabel, defaultLabel, errorLabel, pageLabel, selectLabel, IC
 			var modUpdate = updateEntry && updateEntry.updates.find(function (update) {
 				return update.filename === mod.filename;
 			});
-			return '<div class="mod-installed-row" data-mod-row data-filename="' + attr(mod.filename) + '">' +
+			return '<div class="mod-installed-row">' +
 				'<label class="mod-check"><input type="checkbox" data-mod-select data-id="' + attr(instanceName) + '" data-filename="' + attr(mod.filename) + '"' + (checked ? " checked" : "") + ' aria-label="' + escapeHTML(selectLabel(name)) + '"></label>' +
 				'<div class="mod-installed-name"><code title="' + attr(name) + '">' + escapeHTML(label) + "</code>" +
 					'<span class="badge ' + (mod.enabled ? "badge-success" : "") + '">' + escapeHTML(i18conv(mod.enabled ? "ui.enabled" : "ui.disabled")) + "</span>" +
@@ -256,8 +256,8 @@ import { $, $$, countLabel, defaultLabel, errorLabel, pageLabel, selectLabel, IC
 		return promise;
 	}
 
-	function viewInstanceMods(id) {
-		var instance = instanceByName(id);
+	function viewInstanceMods(instanceName) {
+		var instance = instanceByName(instanceName);
 		if (!instance) {
 			return notFound(i18conv("ui.instance_not_found"), i18conv("ui.this_instance_does_not_exist_or_has_been_deleted"), "#/instances", i18conv("ui.back_to_instances"));
 		}
@@ -386,4 +386,4 @@ import { $, $$, countLabel, defaultLabel, errorLabel, pageLabel, selectLabel, IC
 		});
 	}
 
-export { bulkModAction, handleModUpdateSubmit, installedModsCount, installedModsHTML, loadInstalledMods, loadModUpdates, modResultsHTML, modSearchHTML, modSelectionKey, openDeleteModsModal, openModUpdateModal, openModsModal, searchMods, selectedModFiles, toggleMod, updateModToolbar, updateModsPanel, viewInstanceMods };
+export { bulkModAction, handleModUpdateSubmit, loadInstalledMods, loadModUpdates, modSelectionKey, openDeleteModsModal, openModUpdateModal, openModsModal, searchMods, toggleMod, updateModToolbar, viewInstanceMods };

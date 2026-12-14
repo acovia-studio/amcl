@@ -26,7 +26,8 @@ func (a *App) UpdateInstance(previousName string, instance core.Instance) (core.
 	if err != nil {
 		return core.Instance{}, err
 	}
-	if !strings.EqualFold(existing.Name, instance.Name) {
+	renamed := existing.Name != strings.TrimSpace(instance.Name)
+	if renamed {
 		if a.IsRunning(existing.Name) {
 			return core.Instance{}, fmt.Errorf("The instance is running and cannot be renamed")
 		}
@@ -38,7 +39,7 @@ func (a *App) UpdateInstance(previousName string, instance core.Instance) (core.
 	if err != nil {
 		return core.Instance{}, err
 	}
-	if !strings.EqualFold(existing.Name, updated.Name) {
+	if updated.Name != existing.Name {
 		a.Jobs.RenameInstance(existing.Name, updated.Name)
 	}
 	return updated, nil

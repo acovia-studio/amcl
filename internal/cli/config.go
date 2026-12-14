@@ -52,10 +52,6 @@ func (c *CLI) config(args []string) error {
 			return fmt.Errorf("retries must be a non-negative integer")
 		}
 		config.Download.Retries = number
-	case "client-id", "microsoft-client-id":
-		config.Auth.ClientID = value
-	case "curseforge-key", "curseforge-api-key":
-		config.Mods.CurseForgeAPIKey = value
 	case "web-address", "address":
 		config.Web.Address = value
 	case "web-port", "port":
@@ -85,10 +81,6 @@ func (c *CLI) getConfig(key string) error {
 		record.Println(config.Download.Concurrency)
 	case "retries":
 		record.Println(config.Download.Retries)
-	case "client-id", "microsoft-client-id":
-		record.Println(emptyAs(config.Auth.ClientID, "not set"))
-	case "curseforge-key", "curseforge-api-key":
-		record.Println(emptyAs(config.Mods.CurseForgeAPIKey, "not set"))
 	case "web-address", "address":
 		record.Println(config.Web.Address)
 	case "web-port", "port":

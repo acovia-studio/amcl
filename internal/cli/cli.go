@@ -243,7 +243,7 @@ func (c *CLI) argumentCandidates(before string) []string {
 		if argIndex == 1 {
 			return []string{"offline", "microsoft"}
 		}
-		return []string{"--client-id"}
+		return nil
 	case "logout", "use", "select":
 		return c.accountCandidates()
 	case "loaders":
@@ -264,7 +264,7 @@ func (c *CLI) argumentCandidates(before string) []string {
 			return []string{"set", "get"}
 		}
 		if argIndex == 2 {
-			return []string{"java", "mirror", "concurrency", "retries", "client-id", "curseforge-key", "web-address", "web-port"}
+			return []string{"java", "mirror", "concurrency", "retries", "web-address", "web-port"}
 		}
 		return nil
 	case "help", "h", "?":

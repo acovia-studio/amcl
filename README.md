@@ -76,7 +76,7 @@ must be prefixed with `cli`; bare `amcl` always starts the web console.
 | `java` | List detected Java installations. |
 | `accounts` | List accounts. |
 | `login offline <name>` | Add an offline account. |
-| `login microsoft [--client-id ID]` | Device-code Microsoft sign-in. |
+| `login microsoft` | Device-code Microsoft sign-in. |
 | `logout <account>` | Remove an account. |
 | `use <account>` | Set the default account. |
 | `config [get|set]` | Read or change settings. |
@@ -166,7 +166,6 @@ Windows). Override it with `--data-dir` or `AMCL_DATA_DIR`.
   versions/         version JSON, client jars, natives
   libraries/        Maven-style library tree
   assets/           asset indexes, objects and log configs
-  logs/
 ```
 
 An instance has its own game directory, account, Java path, memory, window
@@ -205,9 +204,8 @@ when downloaded. The web console and `mods` commands use the instance version
 and loader to choose a compatible file:
 
 - **Modrinth** works without an API key.
-- **CurseForge** needs an API key from the CurseForge console. Set it in the
-  web Settings, in `config.json` as `mods.curseforge_api_key`, or with
-  `config set curseforge-key <key>`.
+- **CurseForge** uses a bundled API key. Developers can override it with
+  `AMCL_CURSEFORGE_API_KEY` or `DefaultCurseForgeAPIKey`.
 
 Launching checks every expected file (version JSON, client jar, libraries,
 logging config, assets and natives). Missing files are downloaded before Java
@@ -231,9 +229,9 @@ accounts use the OAuth device-code flow:
 3. Xbox Live, XSTS and Minecraft services exchange the token.
 4. The access token and refresh token are saved in `accounts.json`.
 
-Microsoft sign-in needs an Azure public client id. Set it in the web Settings,
-in `config.json` as `auth.microsoft_client_id`, with `config set client-id`, or
-with `AMCL_MICROSOFT_CLIENT_ID`.
+Microsoft sign-in uses the public client id of the official Minecraft launcher
+by default, so no Azure setup is required. Developers can override it with
+`AMCL_MICROSOFT_CLIENT_ID`.
 
 ## Launching
 

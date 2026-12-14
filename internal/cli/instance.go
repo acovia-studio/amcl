@@ -95,12 +95,12 @@ func (c *CLI) applyInstanceOptions(options *options, instance *core.Instance) er
 	if instance.Loader == core.LoaderVanilla {
 		instance.LoaderVersion = ""
 	}
-	memory, err := intOption(options, "--memory", instance.MemoryMB, 0, 0)
+	memory, err := intOption(options, "--memory", instance.MemoryMB)
 	if err != nil {
 		return err
 	}
 	instance.MemoryMB = memory
-	minMemory, err := intOption(options, "--min-memory", instance.MinMemoryMB, 0, 0)
+	minMemory, err := intOption(options, "--min-memory", instance.MinMemoryMB)
 	if err != nil {
 		return err
 	}
@@ -131,19 +131,13 @@ func (c *CLI) applyInstanceOptions(options *options, instance *core.Instance) er
 	return nil
 }
 
-func intOption(options *options, name string, fallback, min, max int) (int, error) {
+func intOption(options *options, name string, fallback int) (int, error) {
 	if !options.has(name) {
 		return fallback, nil
 	}
 	value, err := strconv.Atoi(options.value(name, ""))
-	if err != nil || value < min || (max > 0 && value > max) {
-		if max > 0 {
-			return 0, fmt.Errorf("%s must be an integer between %d and %d", name, min, max)
-		}
-		if min == 0 {
-			return 0, fmt.Errorf("%s must be a non-negative integer", name)
-		}
-		return 0, fmt.Errorf("%s must be an integer of at least %d", name, min)
+	if err != nil || value < 0 {
+		return 0, fmt.Errorf("%s must be a non-negative integer", name)
 	}
 	return value, nil
 }
@@ -156,10 +150,6 @@ func (c *CLI) create(ctx context.Context, args []string) error {
 	if len(options.args) != 1 {
 		return usageError("new", "<name> [options]")
 	}
-	if options.has("--name") {
-		return fmt.Errorf("unknown option: %s", "--name")
-	}
-
 	instance := core.Instance{
 		Name:       options.args[0],
 		Version:    options.value("--version", ""),
@@ -249,9 +239,6 @@ func (c *CLI) remove(args []string) error {
 	instance, err := c.App.Store.Instance(options.args[0])
 	if err != nil {
 		return err
-	}
-	if c.App.IsRunning(instance.Name) {
-		return fmt.Errorf("the instance is running")
 	}
 	if !options.has("--yes") {
 		text := "Delete instance '" + instance.Name + "'?"

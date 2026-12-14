@@ -129,11 +129,7 @@ func (c *Client) BuildLaunchSpec(ctx context.Context, instance *Instance, accoun
 	}
 	width, height := instance.WindowSize()
 
-	config := c.Config()
-	clientID := config.Auth.ClientID
-	if clientID == "" {
-		clientID = "amcl"
-	}
+	clientID := MicrosoftClientID()
 	values := map[string]string{
 		"auth_player_name":      account.Name,
 		"version_name":          resolved.ID,

@@ -1,48 +1,48 @@
-import { $, $$, countLabel, defaultLabel, errorLabel, pageLabel, selectLabel, LOADERS, MIRRORS, accountById, api, appendLog, attr, closeModal, closePicker, closeSelectPopover, cssEscape, escapeHTML, fetchLoaderVersions, formatDate, i18n, instanceByName, isTerminal, loadVersions, loaderName, loaderTypeLabel, mirrorLabel, openModal, openPicker, openSelectPopover, pickerField, progressPercent, progressText, renderConsole, renderPicker, renderTransfers, setFormBusy, setPickerValue, showFormError, state, statusBadge, i18conv, toast } from "./core.js";
+import { $, $$, defaultLabel, errorLabel, LOADERS, MIRRORS, accountById, api, appendLog, attr, closeModal, closePicker, closeSelectPopover, cssEscape, escapeHTML, fetchLoaderVersions, formatDate, i18n, instanceByName, isTerminal, loadVersions, loaderName, loaderTypeLabel, mirrorLabel, openModal, openPicker, openSelectPopover, pickerField, progressPercent, progressText, renderConsole, renderPicker, renderTransfers, setFormBusy, setPickerValue, showFormError, state, statusBadge, i18conv, toast } from "./core.js";
 import { bulkModAction, handleModUpdateSubmit, loadInstalledMods, loadModUpdates, modSelectionKey, openDeleteModsModal, openModUpdateModal, openModsModal, searchMods, toggleMod, updateModToolbar } from "./mods.js";
 import { filterVersions, navigate, populateLoaderOptions, refreshState, render, renderSidebar, route, setNav, toggleSidebar, updateJavaRows, updateLangButton } from "./views.js";
 
-	function startInstall(id) {
-		return api("/api/instances/" + encodeURIComponent(id) + "/install", { method: "POST" }).then(function (data) {
+	function startInstall(name) {
+		return api("/api/instances/" + encodeURIComponent(name) + "/install", { method: "POST" }).then(function (data) {
 			if (data && data.job) {
 				state.jobs.set(data.job.id, data.job);
 			}
 			toast(i18conv("ui.install_started"), "success");
 			return refreshState().then(function () {
-				navigate("/instances/" + encodeURIComponent(id));
+				navigate("/instances/" + encodeURIComponent(name));
 				render();
 			});
 		});
 	}
 
-	function startLaunch(id) {
-		var instance = instanceByName(id);
+	function startLaunch(name) {
+		var instance = instanceByName(name);
 		if (!state.data.accounts.length) {
 			toast(i18conv("ui.add_an_account_before_launching"), "warning");
 			navigate("/accounts");
 			return Promise.resolve();
 		}
 		var payload = { account_id: instance && instance.account_id ? instance.account_id : "" };
-		return api("/api/instances/" + encodeURIComponent(id) + "/launch", { method: "POST", body: payload }).then(function (data) {
+		return api("/api/instances/" + encodeURIComponent(name) + "/launch", { method: "POST", body: payload }).then(function (data) {
 			if (data && data.job) {
 				state.jobs.set(data.job.id, data.job);
 			}
 			toast(i18conv("ui.launch_started"), "success");
 			return refreshState().then(function () {
-				navigate("/instances/" + encodeURIComponent(id));
+				navigate("/instances/" + encodeURIComponent(name));
 				render();
 			});
 		});
 	}
 
-	function stopInstance(id) {
-		return api("/api/instances/" + encodeURIComponent(id) + "/stop", { method: "POST" }).then(function () {
+	function stopInstance(name) {
+		return api("/api/instances/" + encodeURIComponent(name) + "/stop", { method: "POST" }).then(function () {
 			toast(i18conv("ui.stop_requested"), "success");
 		});
 	}
 
-	function deleteInstance(id, deleteFiles) {
-		var url = "/api/instances/" + encodeURIComponent(id) + (deleteFiles ? "?files=1" : "");
+	function deleteInstance(name, deleteFiles) {
+		var url = "/api/instances/" + encodeURIComponent(name) + (deleteFiles ? "?files=1" : "");
 		return api(url, { method: "DELETE" }).then(function () {
 			closeModal();
 			toast(i18conv("ui.instance_deleted"), "success");
@@ -105,7 +105,7 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 			var versions = state.versions || [];
 			var current = presetVersion || (versions.length ? versions[0].id : "");
 			var body = '' +
-				'<form id="instance-form" data-mode="create" data-id="">' +
+				'<form id="instance-form" data-mode="create">' +
 					'<div class="form-grid">' +
 						'<div class="field span-2"><label for="field-name">' + i18conv("ui.name") + '</label><input id="field-name" name="name" required maxlength="64" placeholder="' + i18conv("ui.my_survival_world") + '"></div>' +
 						'<div class="field"><label for="field-version-button">' + i18conv("ui.minecraft_version") + '</label>' + pickerField("version", current, current || i18conv("ui.select_version"), false) + '<small>' + i18conv("ui.pick_a_release_from_the_version_list") + '</small></div>' +
@@ -220,7 +220,7 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 		var current = hidden ? hidden.value : "";
 		var options = [{ value: "", label: i18conv("ui.use_default_account") }];
 		state.data.accounts.forEach(function (account) {
-			options.push({ value: account.id, label: account.name, meta: i18conv("ui." + account.type) });
+			options.push({ value: account.id, label: account.name, meta: i18conv("ui." + account.type) + " · " + account.uuid });
 		});
 		openPicker({
 			title: i18conv("ui.select_account"),
@@ -354,10 +354,9 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 	}
 
 	function openMicrosoftModal() {
-		var configured = Boolean(state.data.config.auth && state.data.config.auth.microsoft_client_id);
 		openModal(i18conv("ui.microsoft_sign_in"), '' +
 			'<form id="microsoft-form">' +
-				(!configured ? '<div class="field"><label for="ms-client-id">' + i18conv("ui.azure_public_client_id") + '</label><input id="ms-client-id" name="client_id" placeholder="00000000-0000-0000-0000-000000000000"><small>' + i18conv("ui.also_saved_in_settings_for_later_sign_ins") + '</small></div>' : '<p class="muted" style="margin-top:0">' + i18conv("ui.the_launcher_will_request_a_device_code_open_the_microsoft_page_enter_the_code_and_approve_the_sign_in") + '</p>') +
+				'<p class="muted" style="margin-top:0">' + i18conv("ui.the_launcher_will_request_a_device_code_open_the_microsoft_page_enter_the_code_and_approve_the_sign_in") + '</p>' +
 				'<p class="form-error" hidden></p>' +
 				'<div id="ms-login-state"></div>' +
 				'<div class="form-actions"><button class="btn" type="button" data-action="close-modal">' + i18conv("ui.close") + '</button><button class="btn btn-primary" type="submit">' + i18conv("ui.start_sign_in") + '</button></div>' +
@@ -392,41 +391,11 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 		}
 	}
 
-	function watchLoginJob(jobID) {
-		state.loginJob = jobID;
-		if (state.loginTimer) {
-			window.clearInterval(state.loginTimer);
-		}
-		var tick = function () {
-			api("/api/jobs/" + encodeURIComponent(jobID)).then(function (data) {
-				var job = data.job;
-				state.jobs.set(job.id, job);
-				if (state.loginJob === jobID) {
-					renderLoginState(job);
-				}
-				if (job.status === "succeeded" || job.status === "failed" || job.status === "cancelled") {
-					window.clearInterval(state.loginTimer);
-					state.loginTimer = 0;
-					refreshState().then(function () {
-						if (job.status === "succeeded") {
-							toast(i18conv("ui.microsoft_account_added"), "success");
-						}
-					}).catch(function () { });
-				}
-			}).catch(function () {
-				/* keep polling */
-			});
-		};
-		tick();
-		state.loginTimer = window.setInterval(tick, 1200);
-	}
-
 	/* ---------------------------------------------------------------------
 	 * events
 	 * ------------------------------------------------------------------- */
 
 	function setLive(ok) {
-		state.live = ok;
 		var pill = $("#live-pill");
 		var text = $("#live-text");
 		if (!pill || !text) {
@@ -459,6 +428,15 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 						render();
 					}
 				}).catch(function () { });
+				if (state.loginJob) {
+					api("/api/jobs/" + encodeURIComponent(state.loginJob)).then(function (data) {
+						var job = data.job;
+						state.jobs.set(job.id, job);
+						if (state.loginJob === job.id && $("#ms-login-state")) {
+							renderLoginState(job);
+						}
+					}).catch(function () { });
+				}
 			}
 			connected = true;
 		};
@@ -493,6 +471,13 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 				renderLoginState(merged);
 			}
 			if (previous && previous.status !== merged.status && isTerminal(merged.status)) {
+				if (merged.kind === "login") {
+					if (merged.status === "succeeded") {
+						toast(i18conv("ui.microsoft_account_added"), "success");
+					} else if (merged.error) {
+						toast(merged.error, "error");
+					}
+				}
 				if (merged.kind === "modpack") {
 					if (merged.status === "succeeded") {
 						toast(i18conv("ui.modpack_imported"), "success");
@@ -519,7 +504,7 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 						navigate("/instances/" + encodeURIComponent(merged.result.name));
 						return;
 					}
-					if (state.active.name === "instance" || state.active.name === "job" || state.active.name === "overview" || state.active.name === "tasks") {
+					if (state.active.name === "instance" || state.active.name === "job" || state.active.name === "overview" || state.active.name === "tasks" || state.active.name === "instances" || state.active.name === "accounts") {
 						render();
 					}
 				}).catch(function () { });
@@ -551,10 +536,9 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 		if (message) {
 			message.textContent = job.message || "";
 		}
-		var status = document.querySelector('[data-job-status="' + cssEscape(job.id) + '"]');
-		if (status) {
+		document.querySelectorAll('[data-job-status="' + cssEscape(job.id) + '"]').forEach(function (status) {
 			status.innerHTML = statusBadge(job.status);
-		}
+		});
 		var meta = document.querySelector('[data-progress-job="' + cssEscape(job.id) + '"] .progress-meta span:first-child');
 		if (meta) {
 			meta.textContent = progressText(job);
@@ -622,10 +606,6 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 		config.download.mirror = String(data.get("mirror") || "mojang");
 		config.download.concurrency = Number(data.get("concurrency")) || 16;
 		config.download.retries = Number(data.get("retries")) || 0;
-		config.auth = config.auth || {};
-		config.auth.microsoft_client_id = String(data.get("microsoft_client_id") || "").trim();
-		config.mods = config.mods || {};
-		config.mods.curseforge_api_key = String(data.get("curseforge_api_key") || "").trim();
 		config.web.address = String(data.get("web_address") || "127.0.0.1").trim();
 		config.web.port = Number(data.get("web_port")) || 3280;
 		setFormBusy(form, true);
@@ -652,21 +632,12 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 	}
 
 	function handleMicrosoftSubmit(form) {
-		var data = new FormData(form);
-		var clientID = String(data.get("client_id") || "").trim();
-		var config = JSON.parse(JSON.stringify(state.data.config));
-		if (clientID) {
-			config.auth = config.auth || {};
-			config.auth.microsoft_client_id = clientID;
-			api("/api/settings", { method: "PUT", body: config }).then(function () {
-				return refreshState();
-			}).catch(function () { });
-		}
 		setFormBusy(form, true);
-		api("/api/accounts/microsoft", { method: "POST", body: { client_id: clientID } }).then(function (response) {
+		api("/api/accounts/microsoft", { method: "POST", body: {} }).then(function (response) {
 			var job = response.job;
 			state.jobs.set(job.id, job);
-			watchLoginJob(job.id);
+			state.loginJob = job.id;
+			renderLoginState(job);
 		}).catch(function (error) {
 			showFormError(form, error.message);
 			setFormBusy(form, false);
@@ -910,7 +881,7 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 							state.jobs.set(data.job.id, data.job);
 							renderTransfers();
 						}
-						toast("Install started", "success");
+						toast(i18conv("ui.install_started"), "success");
 						installButton.disabled = false;
 					}).catch(function (error) {
 						toast(error.message, "error");
@@ -1264,4 +1235,4 @@ import { filterVersions, navigate, populateLoaderOptions, refreshState, render, 
 		});
 	}
 
-export { connectEvents, deleteInstance, handleAccountDelete, handleDataDir, handleDeleteInstance, handleDeleteMod, handleEvent, handleInstanceSubmit, handleMicrosoftSubmit, handleModpackSubmit, handleOfflineSubmit, handleSettingsSubmit, openAccountPicker, openDataDirModal, openDeleteModal, openInstanceModal, openJavaPicker, openLoaderPicker, openLoaderTypePicker, openMicrosoftModal, openMirrorPicker, openModpackModal, openOfflineModal, openPickerForField, openVersionPicker, renderLoginState, setLive, startInstall, startLaunch, stopInstance, suggestedInstanceName, updateJobDOM, updateSuggestedName, watchLoginJob, wire };
+export { connectEvents, setLive, wire };

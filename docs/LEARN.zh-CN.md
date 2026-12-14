@@ -175,7 +175,6 @@ internal/
     indexes/          资源索引与 .done 标记
     objects/          按 hash 分片的资源
     log_configs/      log4j 配置
-  logs/
 ```
 
 关键点：
@@ -198,12 +197,6 @@ internal/
     "address": "127.0.0.1",
     "port": 3280,
     "open": false
-  },
-  "auth": {
-    "microsoft_client_id": ""
-  },
-  "mods": {
-    "curseforge_api_key": ""
   }
 }
 ```
@@ -514,12 +507,8 @@ Go 中用 MD5 并设置 version 3 / variant 位。
   -> Minecraft profile
 ```
 
-需要 Azure 公共客户端 ID，可配置：
-
-- Web 设置页；
-- `config.json` 的 `auth.microsoft_client_id`；
-- `AMCL_MICROSOFT_CLIENT_ID`；
-- `amcl config set client-id ...`。
+默认使用官方 Minecraft 启动器的公开客户端 ID，不需要自己注册 Azure。
+开发者可用 `AMCL_MICROSOFT_CLIENT_ID` 覆盖。
 
 令牌保存在 `accounts.json`，文件权限 `0600`。
 
@@ -564,11 +553,8 @@ Modrinth 返回 `total_hits`，CurseForge 返回 `pagination.totalCount`；两�
 
 ### CurseForge Key
 
-申请后填写：
-
-- Web：设置 → CurseForge API Key；
-- CLI：`amcl config set curseforge-key <key>`；
-- 文件：`config.mods.curseforge_api_key`。
+默认使用内置 key；开发者可用 `AMCL_CURSEFORGE_API_KEY` 或
+`DefaultCurseForgeAPIKey` 覆盖。
 
 ---
 
@@ -577,7 +563,7 @@ Modrinth 返回 `total_hits`，CurseForge 返回 `pagination.totalCount`；两�
 `internal/app/jobs.go`
 
 ```text
-Jobs.Start(kind, target, instanceID, run)
+Jobs.Start(kind, target, instanceName, run)
   ├─ 创建 Job
   ├─ 后台 goroutine 执行
   ├─ Job.Report(progress)
@@ -602,7 +588,7 @@ Job 日志最多保留 2000 行。慢浏览器不会阻塞下载或游戏进程�
 进程状态：
 
 ```go
-App.procs map[instanceID]*RunningProcess
+App.procs map[instanceName]*RunningProcess
 ```
 
 用于阻止重复启动、停止游戏、给前端返回 `running`。
@@ -927,11 +913,8 @@ amcl where "Survival"
 
 ### CurseForge 搜索报 Key 未配置
 
-在设置页填写，或：
-
-```bash
-amcl config set curseforge-key <key>
-```
+设置 `AMCL_CURSEFORGE_API_KEY`，或在 `internal/core/data.go` 填写
+`DefaultCurseForgeAPIKey`。
 
 ### 主题/导航闪烁
 

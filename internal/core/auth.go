@@ -25,14 +25,60 @@ type DeviceCode struct {
 	Message         string `json:"message,omitempty"`
 }
 
-func (c *Client) MicrosoftClientID(override string) string {
-	if strings.TrimSpace(override) != "" {
-		return strings.TrimSpace(override)
+func isValidMicrosoftClientID(value string) bool {
+	value = strings.TrimSpace(value)
+	if value == minecraftClientID {
+		return true
 	}
-	if value := strings.TrimSpace(os.Getenv("AMCL_MICROSOFT_CLIENT_ID")); value != "" {
+	if len(value) != 36 {
+		return false
+	}
+	for index, char := range value {
+		switch index {
+		case 8, 13, 18, 23:
+			if char != '-' {
+				return false
+			}
+		default:
+			if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f') || (char >= 'A' && char <= 'F')) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+type microsoftFlow struct {
+	clientID      string
+	deviceCodeURL string
+	tokenURL      string
+	scope         string
+	legacy        bool
+}
+
+func microsoftFlowFor(clientID string) microsoftFlow {
+	if clientID == minecraftClientID {
+		return microsoftFlow{
+			clientID:      clientID,
+			deviceCodeURL: MicrosoftLegacyDeviceCodeURL,
+			tokenURL:      MicrosoftLegacyTokenURL,
+			scope:         MinecraftLegacyScope,
+			legacy:        true,
+		}
+	}
+	return microsoftFlow{
+		clientID:      clientID,
+		deviceCodeURL: MicrosoftDeviceCodeURL,
+		tokenURL:      MicrosoftTokenURL,
+		scope:         oauthScope,
+	}
+}
+
+func MicrosoftClientID() string {
+	if value := strings.TrimSpace(os.Getenv("AMCL_MICROSOFT_CLIENT_ID")); isValidMicrosoftClientID(value) {
 		return value
 	}
-	return strings.TrimSpace(c.Config().Auth.ClientID)
+	return minecraftClientID
 }
 
 func (c *Client) postForm(ctx context.Context, endpoint string, form url.Values) ([]byte, int, error) {
@@ -55,13 +101,15 @@ func (c *Client) postForm(ctx context.Context, endpoint string, form url.Values)
 }
 
 func (c *Client) BeginMicrosoftLogin(ctx context.Context, clientID string) (*DeviceCode, error) {
-	if clientID == "" {
-		return nil, fmt.Errorf("Microsoft client ID is not configured. Add an Azure public client ID in Settings.")
+	flow := microsoftFlowFor(clientID)
+	form := url.Values{
+		"client_id": {flow.clientID},
+		"scope":     {flow.scope},
 	}
-	data, status, err := c.postForm(ctx, MicrosoftDeviceCodeURL, url.Values{
-		"client_id": {clientID},
-		"scope":     {oauthScope},
-	})
+	if flow.legacy {
+		form.Set("response_type", "device_code")
+	}
+	data, status, err := c.postForm(ctx, flow.deviceCodeURL, form)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +133,7 @@ func (c *Client) CompleteMicrosoftLogin(ctx context.Context, clientID string, co
 	if code == nil {
 		return nil, fmt.Errorf("device code is empty")
 	}
+	flow := microsoftFlowFor(clientID)
 	interval := time.Duration(code.Interval) * time.Second
 	if interval <= 0 {
 		interval = 5 * time.Second
@@ -102,13 +151,13 @@ func (c *Client) CompleteMicrosoftLogin(ctx context.Context, clientID string, co
 			status(fmt.Sprintf("Waiting for Microsoft authorization (%s)", code.UserCode))
 		}
 		form := url.Values{
-			"client_id":   {clientID},
+			"client_id":   {flow.clientID},
 			"grant_type":  {"urn:ietf:params:oauth:grant-type:device_code"},
 			"device_code": {code.DeviceCode},
 		}
-		result, err := c.oauthToken(ctx, form)
+		result, err := c.oauthToken(ctx, flow.tokenURL, form)
 		if err == nil {
-			return c.finishMicrosoftToken(ctx, result)
+			return c.finishMicrosoftToken(ctx, result, flow)
 		}
 		var oauthErr *OAuthError
 		if !errors.As(err, &oauthErr) {
@@ -148,8 +197,8 @@ func (e *OAuthError) Error() string {
 	return e.Code + ": " + e.Description
 }
 
-func (c *Client) oauthToken(ctx context.Context, form url.Values) (*oauthTokenResult, error) {
-	data, status, err := c.postForm(ctx, MicrosoftTokenURL, form)
+func (c *Client) oauthToken(ctx context.Context, endpoint string, form url.Values) (*oauthTokenResult, error) {
+	data, status, err := c.postForm(ctx, endpoint, form)
 	if err != nil {
 		return nil, err
 	}
@@ -178,16 +227,20 @@ type xboxResponse struct {
 	XErr int `json:"XErr"`
 }
 
-func (c *Client) finishMicrosoftToken(ctx context.Context, token *oauthTokenResult) (*Account, error) {
+func (c *Client) finishMicrosoftToken(ctx context.Context, token *oauthTokenResult, flow microsoftFlow) (*Account, error) {
 	if token.AccessToken == "" {
 		return nil, fmt.Errorf("Microsoft did not return an access token")
+	}
+	ticket := "d=" + token.AccessToken
+	if flow.legacy {
+		ticket = token.AccessToken
 	}
 
 	xbl, err := c.xboxAuthenticate(ctx, XboxUserAuthURL, map[string]any{
 		"Properties": map[string]any{
 			"AuthMethod": "RPS",
 			"SiteName":   "user.auth.xboxlive.com",
-			"RpsTicket":  "d=" + token.AccessToken,
+			"RpsTicket":  ticket,
 		},
 		"RelyingParty": XboxUserRelyingParty,
 		"TokenType":    "JWT",
@@ -245,6 +298,7 @@ func (c *Client) finishMicrosoftToken(ctx context.Context, token *oauthTokenResu
 		AccessToken:  minecraftToken,
 		RefreshToken: token.RefreshToken,
 		XUID:         xuid,
+		ClientID:     flow.clientID,
 		CreatedAt:    time.Now(),
 	}
 	if expiresIn > 0 {
@@ -374,21 +428,26 @@ func (c *Client) minecraftProfile(ctx context.Context, accessToken string) (*min
 	return &profile, nil
 }
 
-func (c *Client) RefreshMicrosoftAccount(ctx context.Context, account Account, clientID string) (*Account, error) {
+func (c *Client) RefreshMicrosoftAccount(ctx context.Context, account Account) (*Account, error) {
 	if account.RefreshToken == "" {
 		return nil, fmt.Errorf("The account has no refresh token; please sign in again")
 	}
+	clientID := account.ClientID
+	if clientID == "" {
+		clientID = MicrosoftClientID()
+	}
+	flow := microsoftFlowFor(clientID)
 	form := url.Values{
-		"client_id":     {clientID},
+		"client_id":     {flow.clientID},
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {account.RefreshToken},
-		"scope":         {oauthScope},
+		"scope":         {flow.scope},
 	}
-	token, err := c.oauthToken(ctx, form)
+	token, err := c.oauthToken(ctx, flow.tokenURL, form)
 	if err != nil {
 		return nil, fmt.Errorf("Refresh Microsoft token: %w", err)
 	}
-	fresh, err := c.finishMicrosoftToken(ctx, token)
+	fresh, err := c.finishMicrosoftToken(ctx, token, flow)
 	if err != nil {
 		return nil, err
 	}

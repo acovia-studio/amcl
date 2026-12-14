@@ -38,18 +38,18 @@ func (c *CLI) accounts() error {
 }
 
 func (c *CLI) login(ctx context.Context, args []string) error {
-	options, err := parseOptions(args, map[string]bool{"--client-id": true}, nil)
+	options, err := parseOptions(args, nil, nil)
 	if err != nil {
 		return err
 	}
 	if len(options.args) < 1 {
-		return usageError("login", "offline <name> | microsoft [--client-id <id>]")
+		return usageError("login", "offline <name> | microsoft")
 	}
 	switch options.args[0] {
 	case "offline":
 		return c.loginOffline(options)
 	case "microsoft", "msa":
-		return c.loginMicrosoft(ctx, options)
+		return c.loginMicrosoft(ctx)
 	default:
 		return fmt.Errorf("unknown login type: %s", options.args[0])
 	}
@@ -68,11 +68,8 @@ func (c *CLI) loginOffline(options *options) error {
 	return nil
 }
 
-func (c *CLI) loginMicrosoft(ctx context.Context, options *options) error {
-	job, err := c.App.StartMicrosoftLogin(options.value("--client-id", ""))
-	if err != nil {
-		return err
-	}
+func (c *CLI) loginMicrosoft(ctx context.Context) error {
+	job := c.App.StartMicrosoftLogin()
 	record.Info("starting Microsoft device-code login")
 	lastMessage := ""
 	deviceShown := false

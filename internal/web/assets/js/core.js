@@ -1,8 +1,4 @@
-var i18n = window.amclI18n || {
-		conv: function (value) { return value; },
-		applyStatic: function () { },
-		lang: "en"
-	};
+var i18n = window.amclI18n;
 	var i18conv = i18n.conv;
 var DEFAULTS = { width: 960, height: 540 };
 	var LOADERS = ["vanilla", "fabric", "quilt", "forge", "neoforge"];
@@ -26,7 +22,6 @@ var state = {
 		logs: new Map(),
 		active: { name: "overview" },
 		lastRoute: "",
-		live: false,
 		versionQuery: "",
 		consoleQuery: "",
 		consoleMatchIndex: 0,
@@ -45,7 +40,6 @@ var state = {
 		modSelected: new Set(),
 		modSelectionInstance: "",
 		loginJob: "",
-		loginTimer: 0,
 		refreshPromise: null,
 		refreshQueued: false
 	};
@@ -108,11 +102,7 @@ var PICKER_CHEVRON = '<svg class="picker-caret" viewBox="0 0 24 24" fill="none" 
 		});
 	}
 
-	function linkedSentence(sentence, linkText, href) {
-		var escaped = escapeHTML(sentence);
-		var label = escapeHTML(linkText);
-		return escaped.replace(label, '<a href="' + attr(href) + '">' + label + "</a>");
-	}
+
 
 	function initial(value) {
 		var match = String(value || "").trim().match(/[a-z0-9]/i);
@@ -287,8 +277,7 @@ var PICKER_CHEVRON = '<svg class="picker-caret" viewBox="0 0 24 24" fill="none" 
 			queued: "badge-warning",
 			succeeded: "badge-success",
 			failed: "badge-danger",
-			cancelled: "badge-warning",
-			stopped: "badge-warning"
+			cancelled: "badge-warning"
 		};
 		return '<span class="badge ' + (map[status] || "badge-muted") + '">' + escapeHTML(statusLabel(status)) + "</span>";
 	}
@@ -299,8 +288,7 @@ var PICKER_CHEVRON = '<svg class="picker-caret" viewBox="0 0 24 24" fill="none" 
 			queued: "ui.queued",
 			succeeded: "ui.done",
 			failed: "ui.failed",
-			cancelled: "ui.cancelled",
-			stopped: "ui.stopped"
+			cancelled: "ui.cancelled"
 		};
 		return i18conv(keys[status] || "ui.unknown");
 	}
@@ -679,10 +667,6 @@ var PICKER_CHEVRON = '<svg class="picker-caret" viewBox="0 0 24 24" fill="none" 
 	}
 
 	function closeModal() {
-		if (state.loginTimer) {
-			window.clearInterval(state.loginTimer);
-			state.loginTimer = 0;
-		}
 		state.loginJob = "";
 		closePicker();
 		$("#modal-backdrop").hidden = true;
@@ -793,4 +777,4 @@ var PICKER_CHEVRON = '<svg class="picker-caret" viewBox="0 0 24 24" fill="none" 
 		});
 	}
 
-export { $, $$, DEFAULTS, ICONS, LOADERS, MIRRORS, PICKER_CHEVRON, accountById, api, appendLog, attr, closeModal, closePicker, closeSelectPopover, consoleEmptyHTML, consoleHTML, countLabel, cssEscape, defaultLabel, detailCell, errorLabel, escapeHTML, fetchLoaderVersions, filterItems, formatBytes, formatCount, formatDate, formatTime, highlightSearch, hydrateConsole, i18conv, i18n, initial, instanceByName, isInstalled, isRunning, isTerminal, jobLabel, latestJobFor, linkedSentence, loadJobLog, loadVersions, loaderLabel, loaderName, loaderTypeLabel, matchesSearch, memoryShort, mirrorLabel, notFound, openModal, pageLabel, openPicker, openSelectPopover, pad2, pickerField, progressHTML, progressParts, progressPercent, progressText, providerLabel, renderConsole, renderPicker, renderTransfers, runningBadge, selectLabel, setFormBusy, setPickerValue, showFormError, sortedJobs, state, statusBadge, statusLabel, toast, updateConsoleCount };
+export { $, $$, DEFAULTS, ICONS, LOADERS, MIRRORS, PICKER_CHEVRON, accountById, api, appendLog, attr, closeModal, closePicker, closeSelectPopover, consoleHTML, countLabel, cssEscape, defaultLabel, detailCell, errorLabel, escapeHTML, fetchLoaderVersions, filterItems, formatBytes, formatCount, formatDate, formatTime, hydrateConsole, i18conv, i18n, initial, instanceByName, isInstalled, isRunning, isTerminal, jobLabel, latestJobFor, loadVersions, loaderLabel, loaderName, loaderTypeLabel, memoryShort, mirrorLabel, notFound, openModal, openPicker, openSelectPopover, pageLabel, pickerField, progressHTML, progressPercent, progressText, providerLabel, renderConsole, renderPicker, renderTransfers, runningBadge, selectLabel, setFormBusy, setPickerValue, showFormError, sortedJobs, state, statusBadge, toast };

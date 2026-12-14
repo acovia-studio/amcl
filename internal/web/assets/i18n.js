@@ -90,11 +90,6 @@
 			"zh-CN": "还没有实例",
 			"zh-TW": "還沒有實例"
 		},
-		"ui.dialog": {
-			"en": "Dialog",
-			"zh-CN": "对话框",
-			"zh-TW": "對話方塊"
-		},
 		"ui.close": {
 			"en": "Close",
 			"zh-CN": "关闭",
@@ -124,11 +119,6 @@
 			"en": "Reading the local launcher state…",
 			"zh-CN": "正在读取本地启动器状态…",
 			"zh-TW": "正在讀取本地啟動器狀態…"
-		},
-		"ui.the_acovia_mc_launcher_web_console_needs_javascript": {
-			"en": "The Acovia MC Launcher web console needs JavaScript.",
-			"zh-CN": "Acovia MC 启动器 Web 控制台需要 JavaScript。",
-			"zh-TW": "Acovia MC 啟動器 Web 控制台需要 JavaScript。"
 		},
 		"ui.keep_instances_ready_install_versions_and_launch_minecraft_java_edition_from_one_local_console": {
 			"en": "Keep instances ready, install versions and launch Minecraft Java Edition from one local console.",
@@ -235,11 +225,6 @@
 			"zh-CN": "运行中",
 			"zh-TW": "執行中"
 		},
-		"ui.installed": {
-			"en": "installed",
-			"zh-CN": "已安装",
-			"zh-TW": "已安裝"
-		},
 		"ui.done": {
 			"en": "done",
 			"zh-CN": "完成",
@@ -255,20 +240,10 @@
 			"zh-CN": "已取消",
 			"zh-TW": "已取消"
 		},
-		"ui.stopped": {
-			"en": "stopped",
-			"zh-CN": "已停止",
-			"zh-TW": "已停止"
-		},
 		"ui.queued": {
 			"en": "queued",
 			"zh-CN": "排队中",
 			"zh-TW": "排隊中"
-		},
-		"ui.succeeded": {
-			"en": "succeeded",
-			"zh-CN": "成功",
-			"zh-TW": "成功"
 		},
 		"ui.unknown": {
 			"en": "unknown",
@@ -405,16 +380,6 @@
 			"zh-CN": "账户",
 			"zh-TW": "帳戶"
 		},
-		"ui.memory": {
-			"en": "Memory",
-			"zh-CN": "内存",
-			"zh-TW": "記憶體"
-		},
-		"ui.automatic": {
-			"en": "Automatic",
-			"zh-CN": "自动",
-			"zh-TW": "自動"
-		},
 		"ui.auto": {
 			"en": "Auto",
 			"zh-CN": "自动",
@@ -435,11 +400,6 @@
 			"zh-CN": "游戏目录",
 			"zh-TW": "遊戲目錄"
 		},
-		"ui.none": {
-			"en": "none",
-			"zh-CN": "无",
-			"zh-TW": "無"
-		},
 		"ui.not_set": {
 			"en": "not set",
 			"zh-CN": "未设置",
@@ -454,11 +414,6 @@
 			"en": "default account",
 			"zh-CN": "默认账户",
 			"zh-TW": "預設帳戶"
-		},
-		"ui.min": {
-			"en": "min",
-			"zh-CN": "最小",
-			"zh-TW": "最小"
 		},
 		"ui.never": {
 			"en": "never",
@@ -655,21 +610,6 @@
 			"zh-CN": "使用 Microsoft 登录",
 			"zh-TW": "使用 Microsoft 登入"
 		},
-		"ui.microsoft_client_id": {
-			"en": "Microsoft client id",
-			"zh-CN": "Microsoft 客户端 ID",
-			"zh-TW": "Microsoft 客戶端 ID"
-		},
-		"ui.configured_device_code_sign_in_is_ready": {
-			"en": "Configured. Device-code sign-in is ready.",
-			"zh-CN": "已配置，设备码登录可用。",
-			"zh-TW": "已配置，裝置碼登入可用。"
-		},
-		"ui.not_configured_add_an_azure_public_client_id_in_settings_before_signing_in_with_microsoft": {
-			"en": "Not configured. Add an Azure public client id in Settings before signing in with Microsoft.",
-			"zh-CN": "尚未配置。请先在设置中填写 Azure 公共客户端 ID，再使用 Microsoft 登录。",
-			"zh-TW": "尚未配置。請先在設定中填寫 Azure 公共客戶端 ID，再使用 Microsoft 登入。"
-		},
 		"ui.download_sources_java_runtime_and_the_microsoft_application_used_for_device_code_sign_in": {
 			"en": "Download sources, Java runtime and the Microsoft application used for device-code sign-in.",
 			"zh-CN": "下载源、Java 运行时，以及用于设备码登录的 Microsoft 应用。",
@@ -724,16 +664,6 @@
 			"en": "Download retries",
 			"zh-CN": "下载重试次数",
 			"zh-TW": "下載重試次數"
-		},
-		"ui.azure_public_client_id": {
-			"en": "Azure public client id",
-			"zh-CN": "Azure 公共客户端 ID",
-			"zh-TW": "Azure 公共客戶端 ID"
-		},
-		"ui.required_for_microsoft_device_code_sign_in": {
-			"en": "Required for Microsoft device-code sign-in.",
-			"zh-CN": "Microsoft 设备码登录需要此项。",
-			"zh-TW": "Microsoft 裝置碼登入需要此項。"
 		},
 		"ui.web_address": {
 			"en": "Web address",
@@ -815,11 +745,6 @@
 			"zh-CN": "添加账户",
 			"zh-TW": "新增帳戶"
 		},
-		"ui.also_saved_in_settings_for_later_sign_ins": {
-			"en": "Also saved in Settings for later sign-ins.",
-			"zh-CN": "也会保存到设置中供以后登录使用。",
-			"zh-TW": "也會儲存到設定中供以後登入使用。"
-		},
 		"ui.the_launcher_will_request_a_device_code_open_the_microsoft_page_enter_the_code_and_approve_the_sign_in": {
 			"en": "The launcher will request a device code. Open the Microsoft page, enter the code and approve the sign-in.",
 			"zh-CN": "启动器会请求设备码。请在 Microsoft 页面输入代码并确认登录。",
@@ -884,11 +809,6 @@
 			"en": "Select download source",
 			"zh-CN": "选择下载源",
 			"zh-TW": "選擇下載源"
-		},
-		"ui.english": {
-			"en": "English",
-			"zh-CN": "英文",
-			"zh-TW": "英文"
 		},
 		"ui.search_accounts": {
 			"en": "Search accounts",
@@ -1435,76 +1355,6 @@
 			"zh-CN": "下载",
 			"zh-TW": "下載"
 		},
-		"ui.curseforge_api_key_is_not_configured": {
-			"en": "CurseForge API key is not configured",
-			"zh-CN": "尚未配置 CurseForge API 密钥",
-			"zh-TW": "尚未配置 CurseForge API 金鑰"
-		},
-		"ui.curseforge_api_key": {
-			"en": "CurseForge API key",
-			"zh-CN": "CurseForge API 密钥",
-			"zh-TW": "CurseForge API 金鑰"
-		},
-		"ui.required_for_curseforge_mod_search": {
-			"en": "Required for CurseForge mod search.",
-			"zh-CN": "CurseForge 模组搜索需要此项。",
-			"zh-TW": "CurseForge 模組搜尋需要此項。"
-		},
-		"ui.checking_the_game_client": {
-			"en": "Checking the game client",
-			"zh-CN": "正在检查游戏客户端",
-			"zh-TW": "正在檢查遊戲客戶端"
-		},
-		"ui.checking_the_logging_configuration": {
-			"en": "Checking the logging configuration",
-			"zh-CN": "正在检查日志配置",
-			"zh-TW": "正在檢查日誌配置"
-		},
-		"ui.preparing_legacy_assets": {
-			"en": "Preparing legacy assets",
-			"zh-CN": "正在整理旧版资源",
-			"zh-TW": "正在整理舊版資源"
-		},
-		"ui.extracting_native_libraries": {
-			"en": "Extracting native libraries",
-			"zh-CN": "正在解压本地库",
-			"zh-TW": "正在解壓本地庫"
-		},
-		"ui.version_2": {
-			"en": "version",
-			"zh-CN": "版本",
-			"zh-TW": "版本"
-		},
-		"ui.client": {
-			"en": "client",
-			"zh-CN": "客户端",
-			"zh-TW": "客戶端"
-		},
-		"ui.libraries": {
-			"en": "libraries",
-			"zh-CN": "库文件",
-			"zh-TW": "庫檔案"
-		},
-		"ui.assets": {
-			"en": "assets",
-			"zh-CN": "资源文件",
-			"zh-TW": "資原始檔"
-		},
-		"ui.logging": {
-			"en": "logging",
-			"zh-CN": "日志配置",
-			"zh-TW": "日誌配置"
-		},
-		"ui.natives": {
-			"en": "natives",
-			"zh-CN": "本地库",
-			"zh-TW": "本地庫"
-		},
-		"ui.loader_2": {
-			"en": "loader",
-			"zh-CN": "加载器",
-			"zh-TW": "載入器"
-		},
 		"ui.my_survival_world": {
 			"en": "My survival world",
 			"zh-CN": "我的生存世界",
@@ -1514,11 +1364,6 @@
 			"en": ":",
 			"zh-CN": "：",
 			"zh-TW": "："
-		},
-		"ui.question_mark": {
-			"en": "?",
-			"zh-CN": "？",
-			"zh-TW": "？"
 		},
 		"ui.select": {
 			"en": "Select",
@@ -1630,11 +1475,6 @@
 			"zh-CN": "文件会从实例中移除。",
 			"zh-TW": "檔案會從實例中移除。"
 		},
-		"ui.main_navigation": {
-			"en": "Main",
-			"zh-CN": "主导航",
-			"zh-TW": "主導覽"
-		},
 		"ui.sidebar_navigation": {
 			"en": "Sidebar",
 			"zh-CN": "侧边栏",
@@ -1742,14 +1582,11 @@
 		document.dispatchEvent(new CustomEvent("amcl:lang", { detail: { lang: lang } }));
 	}
 
-	window.i18List = i18List;
 	window.amclI18n = {
 		get lang() {
 			return lang;
 		},
 		conv: i18conv,
-		list: i18List,
-		applyStatic: applyStatic,
 		setLang: setLang
 	};
 

@@ -20,6 +20,5 @@ import { connectEvents, setLive, wire } from "./actions.js";
 		});
 	}
 
-	export { boot, revealApp };
 
 	boot();

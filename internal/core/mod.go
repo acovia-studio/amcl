@@ -209,11 +209,13 @@ func curseLoaderType(loader string) int {
 }
 
 func (c *Client) curseForgeKey() (string, error) {
-	apiKey := strings.TrimSpace(c.Config().Mods.CurseForgeAPIKey)
-	if apiKey == "" {
-		return "", fmt.Errorf("CurseForge API key is not configured")
+	if apiKey := strings.TrimSpace(os.Getenv("AMCL_CURSEFORGE_API_KEY")); apiKey != "" {
+		return apiKey, nil
 	}
-	return apiKey, nil
+	if DefaultCurseForgeAPIKey != "" {
+		return DefaultCurseForgeAPIKey, nil
+	}
+	return "", fmt.Errorf("CurseForge API key is not configured")
 }
 
 func (c *Client) searchCurseForge(ctx context.Context, query, gameVersion, loader string, offset, limit int) (ModSearchResult, error) {

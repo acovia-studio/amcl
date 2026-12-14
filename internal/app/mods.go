@@ -28,8 +28,8 @@ func (a *App) StartInstallMod(instanceName, provider, projectID, versionID strin
 	if err != nil {
 		return nil, err
 	}
-	if instance.Loader == "vanilla" {
-		return nil, fmt.Errorf("Vanilla instances cannot load mods")
+	if _, err := core.ModLoader(&instance); err != nil {
+		return nil, err
 	}
 	return a.Jobs.Start("mod", instance.Name, instance.Name, func(ctx context.Context, job *Job) (any, error) {
 		job.Update("mods", "Installing mod")
@@ -50,8 +50,8 @@ func (a *App) StartUpdateMods(instanceName string, updates []core.ModUpdate, dep
 	if err != nil {
 		return nil, err
 	}
-	if instance.Loader == "vanilla" {
-		return nil, fmt.Errorf("Vanilla instances cannot load mods")
+	if _, err := core.ModLoader(&instance); err != nil {
+		return nil, err
 	}
 	if len(updates) == 0 {
 		return nil, fmt.Errorf("no mods selected")

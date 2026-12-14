@@ -32,6 +32,13 @@ const (
 	MicrosoftDeviceCodeURL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"
 	MicrosoftTokenURL      = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
 
+	// The official Minecraft launcher's public client id uses the legacy Live
+	// Connect device-code flow instead of Microsoft Entra.
+	minecraftClientID            = "00000000402b5328"
+	MinecraftLegacyScope         = "service::user.auth.xboxlive.com::MBI_SSL"
+	MicrosoftLegacyDeviceCodeURL = "https://login.live.com/oauth20_connect.srf"
+	MicrosoftLegacyTokenURL      = "https://login.live.com/oauth20_token.srf"
+
 	XboxUserAuthURL      = "https://user.auth.xboxlive.com/user/authenticate"
 	XboxUserRelyingParty = "http://auth.xboxlive.com"
 	XboxXSTSURL          = "https://xsts.auth.xboxlive.com/xsts/authorize"
@@ -47,6 +54,13 @@ const (
 const (
 	userAgent       = "acovia-amcl/" + Version
 	versionManifest = "version_manifest_v2.json"
+)
+
+// Bundled credentials for developer-owned services. The Azure value is a
+// public client id, not a secret. The CurseForge key ships with the launcher
+// and can be extracted from the binary; rotate it if it is abused.
+const (
+	DefaultCurseForgeAPIKey = ""
 )
 
 // mirrorHosts maps official URL prefixes to a mirror. Key order is irrelevant:

@@ -69,7 +69,6 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/java", s.handleJava)
 	mux.HandleFunc("GET /api/settings", s.handleGetSettings)
 	mux.HandleFunc("PUT /api/settings", s.handlePutSettings)
-	mux.HandleFunc("POST /api/settings", s.handlePutSettings)
 	mux.HandleFunc("PUT /api/data-dir", s.handleSetDataDir)
 
 	mux.HandleFunc("GET /api/instances", s.handleListInstances)

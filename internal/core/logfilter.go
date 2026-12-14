@@ -8,7 +8,7 @@ import (
 )
 
 // log4jEvent is the XML shape some Java launchers write to stdout. Showing
-// the raw tags is noisy, so scanOutput turns them back into plain lines.
+// the raw tags is noisy, so the log formatter turns them back into plain lines.
 type log4jEvent struct {
 	Logger    string `xml:"logger,attr"`
 	Timestamp string `xml:"timestamp,attr"`

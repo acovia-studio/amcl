@@ -30,7 +30,7 @@ var replHelpText = `interactive commands:
 	java                           list detected Java installations
 	accounts                       list accounts
 	login offline <name>           add an offline account
-	login microsoft [--client-id]  sign in with a Microsoft account
+	login microsoft               sign in with a Microsoft account
 	logout <account>               remove an account
 	use <account>                  set the default account
 	config                         print or change settings
@@ -118,17 +118,16 @@ Print loader versions. Supported loaders: vanilla, fabric, quilt, forge and
 neoforge. The first version is usually the recommended or latest stable build.
 `,
 	"login": `login offline <name>
-login microsoft [--client-id <id>]
+login microsoft
 
 Offline accounts use the standard OfflinePlayer UUID. Microsoft sign-in uses
-the OAuth device-code flow and needs an Azure public client id, either in
-config or with --client-id.
+the OAuth device-code flow with the bundled public client id.
 `,
 	"config": `config
 config get <key>
 config set <key> <value>
 
-Keys: java, mirror, concurrency, retries, client-id, curseforge-key,
+Keys: java, mirror, concurrency, retries,
 web-address, web-port.
 Set mirror to "mojang" or "bmclapi".
 `,

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -36,10 +35,6 @@ func run() error {
 	versionLong := global.Bool("version", false, "print version")
 	global.Usage = printHelp
 	if err := global.Parse(os.Args[1:]); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			printHelp()
-			return nil
-		}
 		return err
 	}
 	if *helpShort || *helpLong {

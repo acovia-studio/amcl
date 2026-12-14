@@ -108,8 +108,8 @@ func (a *App) InstanceViews() []InstanceView {
 	instances := a.Store.Instances()
 	running := a.RunningInstances()
 	runningSet := make(map[string]bool, len(running))
-	for _, id := range running {
-		runningSet[id] = true
+	for _, name := range running {
+		runningSet[name] = true
 	}
 	views := make([]InstanceView, 0, len(instances))
 	for _, instance := range instances {
