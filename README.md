@@ -26,11 +26,25 @@ go build -o amcl .
 ./amcl --help
 ```
 
-The release helper writes to `build/amcl`:
+The release helper cross-compiles and packs six targets:
+
+```text
+build/amcl-linux-amd64.tar.gz
+build/amcl-linux-arm64.tar.gz
+build/amcl-windows-amd64.tar.gz
+build/amcl-windows-arm64.tar.gz
+build/amcl-darwin-amd64.tar.gz
+build/amcl-darwin-arm64.tar.gz
+```
+
+Each archive contains the binary, `README.md` and `LICENSE`. The helper does
+not leave raw binaries behind.
 
 ```bash
 ./build.sh
 ```
+
+For local development, use `go run .` or `go build -o /tmp/amcl .`.
 
 ## Quick start
 
@@ -44,8 +58,9 @@ The release helper writes to `build/amcl`:
 ./amcl cli launch "Survival"
 ```
 
-`amcl web --addr 127.0.0.1 --port 3280 --open` starts the console and opens a
-browser. It binds to loopback by default; anyone who can reach a non-loopback
+`amcl` and `amcl web` open the console in the default browser automatically.
+Use `amcl --no-open` (or `amcl web --no-open`) to keep it headless. The
+console binds to loopback by default; anyone who can reach a non-loopback
 address can launch and delete instances.
 
 ## CLI

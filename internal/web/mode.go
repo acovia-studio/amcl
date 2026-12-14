@@ -2,39 +2,44 @@ package web
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"os"
+	"strconv"
 
 	"acovia.net/amcl/internal/app"
+	"github.com/fovlin/opt"
 )
 
 // Run starts the web console. It is the default launcher mode.
 func Run(ctx context.Context, application *app.App, args []string) error {
 	config := application.Store.Config()
-	flags := flag.NewFlagSet("amcl web", flag.ContinueOnError)
-	flags.SetOutput(os.Stderr)
-	address := flags.String("addr", config.Web.Address, "listen address")
-	flags.StringVar(address, "address", config.Web.Address, "listen address")
-	port := flags.Int("port", config.Web.Port, "listen port")
-	open := flags.Bool("open", config.Web.Open, "open the browser")
-	flags.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: amcl web [--addr <ip>] [--port <port>] [--open]")
-		flags.PrintDefaults()
-	}
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			flags.Usage()
-			return nil
-		}
+	address := config.Web.Address
+	port := strconv.Itoa(config.Web.Port)
+	var noOpen, help bool
+
+	parser := opt.New()
+	parser.StringVar(&address, "a", "addr", config.Web.Address)
+	parser.StringVar(&address, "", "address", config.Web.Address)
+	parser.StringVar(&port, "p", "port", strconv.Itoa(config.Web.Port))
+	parser.BoolSwitch(&noOpen, "", "no-open")
+	parser.BoolSwitch(&help, "h", "help")
+	if err := parser.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument: %s", flags.Arg(0))
+	if help {
+		printUsage()
+		return nil
 	}
-	if *port < 0 || *port > 65535 {
-		return fmt.Errorf("invalid port: %d", *port)
+	if rest := parser.Args(); len(rest) > 0 {
+		return fmt.Errorf("unexpected argument: %s", rest[0])
 	}
-	return Serve(ctx, application, *address, *port, *open)
+	number, err := strconv.Atoi(port)
+	if err != nil || number < 0 || number > 65535 {
+		return fmt.Errorf("invalid port: %s", port)
+	}
+	return Serve(ctx, application, address, number, !noOpen)
+}
+
+func printUsage() {
+	fmt.Fprintln(os.Stderr, "usage: amcl web [--addr <ip>] [--port <port>] [--no-open]")
 }

@@ -13,6 +13,7 @@ import (
 	"acovia.net/amcl/internal/app"
 	"acovia.net/amcl/internal/core"
 	"acovia.net/amcl/internal/record"
+	"github.com/fovlin/opt"
 	"golang.org/x/term"
 )
 
@@ -344,61 +345,51 @@ func commonPrefix(values []string) string {
 
 /* arguments -------------------------------------------------------------- */
 
-type optionValue struct {
-	value string
-	set   bool
-}
-
 type options struct {
 	args   []string
-	values map[string]optionValue
+	parser *opt.Parser
+	values map[string]*string
+	bools  map[string]*bool
 }
 
 func parseOptions(args []string, valueFlags map[string]bool, boolFlags map[string]bool) (*options, error) {
-	result := &options{values: make(map[string]optionValue)}
-	for index := 0; index < len(args); index++ {
-		arg := args[index]
-		if !strings.HasPrefix(arg, "--") || arg == "--" {
-			if arg == "--" {
-				result.args = append(result.args, args[index+1:]...)
-				break
-			}
-			result.args = append(result.args, arg)
-			continue
-		}
-		name, value, hasValue := strings.Cut(arg, "=")
-		if boolFlags[name] {
-			if hasValue {
-				return nil, fmt.Errorf("%s does not take a value", name)
-			}
-			result.values[name] = optionValue{set: true}
-			continue
-		}
-		if !valueFlags[name] {
-			return nil, fmt.Errorf("unknown option: %s", name)
-		}
-		if !hasValue {
-			if index+1 >= len(args) {
-				return nil, fmt.Errorf("missing value for %s", name)
-			}
-			index++
-			value = args[index]
-		}
-		result.values[name] = optionValue{value: value, set: true}
+	parser := opt.New()
+	result := &options{
+		parser: parser,
+		values: make(map[string]*string),
+		bools:  make(map[string]*bool),
 	}
+	for name := range valueFlags {
+		value := new(string)
+		parser.LongStringVar(value, strings.TrimPrefix(name, "--"), "")
+		result.values[name] = value
+	}
+	for name := range boolFlags {
+		value := new(bool)
+		parser.LongBoolSwitch(value, strings.TrimPrefix(name, "--"))
+		result.bools[name] = value
+	}
+	if err := parser.Parse(args); err != nil {
+		return nil, err
+	}
+	result.args = parser.Args()
 	return result, nil
 }
 
 func (o *options) value(name, fallback string) string {
-	if value, ok := o.values[name]; ok {
-		return value.value
+	if value, ok := o.values[name]; ok && o.parser.Seen(name) {
+		return *value
 	}
 	return fallback
 }
 
 func (o *options) has(name string) bool {
-	value, ok := o.values[name]
-	return ok && value.set
+	return o.parser.Seen(name)
+}
+
+func (o *options) enabled(name string) bool {
+	value, ok := o.bools[name]
+	return ok && *value
 }
 
 func splitCommandLine(value string) ([]string, error) {

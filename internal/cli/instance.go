@@ -26,13 +26,13 @@ func (c *CLI) list(args []string) error {
 	}
 	var builder strings.Builder
 	writer := tabwriter.NewWriter(&builder, 0, 4, 2, ' ', 0)
-	if options.has("--all") {
+	if options.enabled("--all") {
 		fmt.Fprintln(writer, "NAME\tVERSION\tLOADER\tMEMORY\tSTATUS\tGAME DIR")
 	} else {
 		fmt.Fprintln(writer, "NAME\tVERSION\tLOADER\tMEMORY\tSTATUS")
 	}
 	for _, instance := range instances {
-		if options.has("--all") {
+		if options.enabled("--all") {
 			fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\n",
 				instance.Name, instance.Version, instance.DisplayLoader(), memoryLabel(instance.MemoryMB),
 				c.instanceStatus(instance), instance.GameDir)
@@ -105,10 +105,10 @@ func (c *CLI) applyInstanceOptions(options *options, instance *core.Instance) er
 		return err
 	}
 	instance.MinMemoryMB = minMemory
-	if options.has("--windowed") {
+	if options.enabled("--windowed") {
 		instance.Fullscreen = false
 	} else if options.has("--fullscreen") {
-		instance.Fullscreen = true
+		instance.Fullscreen = options.enabled("--fullscreen")
 	}
 	if options.has("--server") {
 		instance.Server = options.value("--server", "")
@@ -240,9 +240,9 @@ func (c *CLI) remove(args []string) error {
 	if err != nil {
 		return err
 	}
-	if !options.has("--yes") {
+	if !options.enabled("--yes") {
 		text := "Delete instance '" + instance.Name + "'?"
-		if options.has("--files") {
+		if options.enabled("--files") {
 			text += " Its game directory will be removed."
 		}
 		if !c.confirm(text) {
@@ -250,7 +250,7 @@ func (c *CLI) remove(args []string) error {
 			return nil
 		}
 	}
-	if err := c.App.DeleteInstance(instance.Name, options.has("--files")); err != nil {
+	if err := c.App.DeleteInstance(instance.Name, options.enabled("--files")); err != nil {
 		return err
 	}
 	record.OK("deleted instance", "'"+instance.Name+"'")

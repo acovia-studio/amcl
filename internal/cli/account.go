@@ -122,7 +122,7 @@ func (c *CLI) logout(args []string) error {
 	if err != nil {
 		return err
 	}
-	if !options.has("--yes") && !c.confirm("Remove account '"+account.Name+"'?") {
+	if !options.enabled("--yes") && !c.confirm("Remove account '"+account.Name+"'?") {
 		record.Info("cancelled")
 		return nil
 	}

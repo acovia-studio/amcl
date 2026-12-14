@@ -195,8 +195,7 @@ internal/
   },
   "web": {
     "address": "127.0.0.1",
-    "port": 3280,
-    "open": false
+    "port": 3280
   }
 }
 ```

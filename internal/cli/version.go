@@ -27,7 +27,7 @@ func (c *CLI) versions(ctx context.Context, args []string) error {
 		limit = value
 	}
 	search := strings.ToLower(options.value("--search", ""))
-	versions, err := c.App.Versions(ctx, options.has("--all"))
+	versions, err := c.App.Versions(ctx, options.enabled("--all"))
 	if err != nil {
 		return err
 	}

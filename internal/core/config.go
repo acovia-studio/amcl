@@ -32,7 +32,6 @@ type DownloadConfig struct {
 type WebConfig struct {
 	Address string `json:"address"`
 	Port    int    `json:"port"`
-	Open    bool   `json:"open"`
 }
 
 func DefaultConfig() Config {

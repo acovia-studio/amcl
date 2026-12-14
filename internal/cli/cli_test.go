@@ -37,7 +37,7 @@ func TestParseOptions(t *testing.T) {
 	if options.value("--memory", "") != "4096" {
 		t.Fatalf("memory was not parsed")
 	}
-	if !options.has("--fullscreen") {
+	if !options.enabled("--fullscreen") {
 		t.Fatal("fullscreen was not parsed")
 	}
 
@@ -52,5 +52,49 @@ func TestParseOptions(t *testing.T) {
 func TestCommonPrefix(t *testing.T) {
 	if got := commonPrefix([]string{"install", "instance"}); got != "insta" {
 		t.Fatalf("commonPrefix() = %q", got)
+	}
+}
+
+func TestParseOptionsSeparator(t *testing.T) {
+	options, err := parseOptions([]string{"world", "--", "--not-an-option"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"world", "--not-an-option"}; !reflect.DeepEqual(options.args, want) {
+		t.Fatalf("args = %#v, want %#v", options.args, want)
+	}
+}
+
+func TestParseOptionsSwitchValue(t *testing.T) {
+	boolFlags := map[string]bool{"--fullscreen": true}
+	options, err := parseOptions([]string{"--fullscreen=false"}, nil, boolFlags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if options.enabled("--fullscreen") || !options.has("--fullscreen") {
+		t.Fatal("false was not kept")
+	}
+	options, err = parseOptions([]string{"--fullscreen"}, nil, boolFlags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !options.enabled("--fullscreen") {
+		t.Fatal("bare switch was not enabled")
+	}
+}
+
+func TestParseOptionsDistinguishesEmptyValue(t *testing.T) {
+	options, err := parseOptions([]string{"--server="}, map[string]bool{"--server": true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !options.has("--server") {
+		t.Fatal("empty value was treated as absent")
+	}
+	if options.value("--server", "fallback") != "" {
+		t.Fatal("empty value was not kept")
+	}
+	if options.has("--name") {
+		t.Fatal("unset option was reported as set")
 	}
 }
